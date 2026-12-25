@@ -1,6 +1,7 @@
 // What happens after the fifth finger. Keep three or more and you choose how he dies. Keep fewer and he takes your head.
 import * as THREE from 'three';
-import {V,M,G,cyl,ext,lathe,warp,cloth,steel,leather,wood,proc,meat,bone,skin,uni,CUT,FING,makeHand,cl,mix,ss} from './world.js';
+import {V,M,G,cyl,ext,lathe,warp,cloth,steel,leather,wood,proc,skin,uni,CUT,FING,makeHand,cl,mix,ss} from './world.js';
+import {yourHead} from './faces.js';
 const TAU=Math.PI*2,R=(a,b)=>a+Math.random()*(b-a),$=i=>document.getElementById(i),gs=(x,a,s)=>Math.exp(-(((x-a)/s)**2));
 const UP=V(0,1,0),qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),m4=new THREE.Matrix4();
 
@@ -30,36 +31,6 @@ function chainsaw(){                                            // bar runs alon
 function pocketknife(){                                         // handle along x round the origin, blade folds out towards -x
  const st=steel(0xb4b8ba,.18),bl=G(M(ext([[0,-.10],[-.85,-.10],[-1.12,.02,-1.05,-.06],[-.75,.11],[0,.10]],.012,.014),st));bl.position.set(-.52,0,0);
  const g=G(bl,M(ext([[-.58,-.13],[.5,-.15],[.66,0,.66,-.14],[.5,.12,.64,.13],[-.58,.13]],.17,.025),proc({color:0x1d1109,roughness:.35,clearcoat:.7},{surf:'C*=.4+1.3*fbm(vP*vec3(2.,12.,12.));'})),M(cyl(.05,.05,.25,14),st,[-.5,0,0],[Math.PI/2,0,0]),M(cyl(.03,.03,.24,12),st,[.35,0,0],[Math.PI/2,0,0]));g.userData.blade=bl;return g}
-function yourHead(){                                            // the player's own head: a sculpted sphere, wet hair, ragged neck
- const geo=warp(new THREE.SphereGeometry(1,200,160),v=>{const u=v.clone(),y=u.y,f=ss(-.05,.55,u.z),lo=ss(-.1,-1,y);
-  v.set(u.x*(.80-.27*lo+.03*gs(y,.45,.3)),y*1.17,u.z*(u.z>0?.90-.06*lo:1.02-.42*ss(-.1,-.9,y)));const x=v.x,ax=Math.abs(x),Y=v.y;if(f<=0)return;
-  let d=0;d-=.05*gs(Y,.10,.9)*f;d+=.085*gs(Y,.40,.10)*gs(ax,.24,.24);d-=.20*gs(ax,.29,.155)*gs(Y,.19,.115);d+=.075*gs(ax,.43,.15)*gs(Y,-.12,.17);d-=.07*gs(ax,.42,.14)*gs(Y,-.46,.2);
-  const nr=ss(.36,-.12,Y)*ss(-.24,-.13,Y);d+=(.07+.15*nr)*gs(x,0,.085+.045*nr)*ss(-.26,-.15,Y)*ss(.46,.25,Y);d+=.07*gs(ax,.10,.05)*gs(Y,-.13,.06);d-=.09*gs(ax,.065,.032)*gs(Y,-.215,.028);
-  d+=.075*gs(x,0,.23)*gs(Y,-.355,.05);d+=.085*gs(x,0,.20)*gs(Y,-.66,.055);d-=.30*Math.exp(-((x/.19)**4+((Y+.505)/.095)**4));d+=.10*gs(x,0,.20)*gs(Y,-.93,.13);d-=.02*gs(x,0,.03)*gs(Y,-.29,.05);
-  v.z+=d*f});
- const sk=proc({color:0xffffff,roughness:.5,clearcoat:.3,clearcoatRoughness:.4,sheen:.3,sheenColor:new THREE.Color(.4,.14,.09)},{height:'return -.0016*exp(-cell(p*46.)*6.)+.006*fbm(p*12.)+.004*vn(p*vec3(8.,60.,8.))*smoothstep(.45,.7,p.y);',
-  surf:`vec3 p=vP;float ax=abs(p.x),a=fbm(p*3.),n=fbm(p*11.);C=mix(vec3(.30,.19,.145),vec3(.40,.285,.225),a);C=mix(C,vec3(.36,.15,.12),.35*exp(-pow((p.y+.1)/.25,2.))*smoothstep(.2,.8,p.z)*n*1.6);
-  float so=exp(-pow((ax-.29)/.17,2.)-pow((p.y-.15)/.15,2.))*step(.3,p.z);C=mix(C,vec3(.12,.045,.055),so*.65);
-  float lp=exp(-pow(p.x/.22,4.)-pow((p.y+.505)/.185,4.))*step(.4,p.z);C=mix(C,vec3(.17,.06,.065),lp*.85);float mo=exp(-pow(p.x/.17,4.)-pow((p.y+.505)/.085,4.))*step(.4,p.z);C=mix(C,vec3(.02,.002,.002),mo);
-  float st=smoothstep(-.04,.10,p.y-mix(-.25,.52+.42*p.z,smoothstep(-.15,.15,p.z))+.12*(n-.5));C=mix(C,vec3(.022,.013,.009),st*.94);
-  float dr=smoothstep(.52,.60,vn(vec3(p.x*9.,p.y*.9,3.))+.30*n)*smoothstep(-.35,-.55,p.y)+exp(-pow((ax-.07)/.035,2.))*step(p.y,-.2)*step(-.42,p.y)*step(.6,p.z)+exp(-pow((p.x-.12-.05*sin(p.y*9.))/.045,2.))*step(p.y,-.5)*step(.3,p.z);
-  dr+=smoothstep(.62,.68,fbm(p*4.+6.));dr+=smoothstep(-.72,-1.0,p.y+.3*(n-.5));dr=clamp(dr,0.,1.);C=mix(C,mix(vec3(.17,.006,.005),vec3(.06,.002,.002),n),dr*.93);G=mix(.5,.12,dr);`});
- const g=G(M(geo,sk));
- const ey=proc({color:0xb9ada0,roughness:.12,clearcoat:1},{surf:'float r=length(vP.xy);float v=1.-abs(2.*vn(vP*vec3(50.,50.,9.))-1.);C=mix(C,vec3(.35,.03,.02),smoothstep(.72,1.,v)*.8);C=mix(C,vec3(.10,.13,.13)*(.6+.8*vn(vP*90.)),smoothstep(.074,.066,r)*step(0.,vP.z));C=mix(C,vec3(0.),smoothstep(.036,.030,r)*step(0.,vP.z));'});
- for(const s of[-1,1]){const e=G(M(new THREE.SphereGeometry(.145,28,20),ey));e.position.set(s*.285,.185,.575);e.rotation.set(-.30,s*-.05,0);g.add(e);
-  const lid=M(new THREE.SphereGeometry(.163,28,16,0,TAU,0,Math.PI*.5),sk);lid.position.copy(e.position);lid.rotation.set(s>0?-.10:-.20,0,s*-.06);g.add(lid);const low=M(new THREE.SphereGeometry(.160,28,16,0,TAU,0,Math.PI*.5),sk);low.position.copy(e.position);low.rotation.set(Math.PI+.34,0,0);g.add(low);
-  const ear=G(M(new THREE.TorusGeometry(.15,.045,12,28,5),sk,[0,0,0],[0,0,-.9],[.75,1.15,1]),M(new THREE.SphereGeometry(.13,18,14),sk,[0,0,-.02],[0,0,0],[.75,1.2,.25]));ear.position.set(s*.80,.04,-.04);ear.rotation.y=s*1.15;g.add(ear)}
- const te=proc({color:0x9a8a68,roughness:.25,clearcoat:.8},{surf:'C=mix(C,vec3(.2,.01,.01),smoothstep(.45,.6,fbm(vP*14.)));'});for(let i=0;i<8;i++){const x=(i-3.5)*.047;g.add(M(new THREE.SphereGeometry(.03,10,8),te,[x,-.425,.70-x*x*2.2],[0,0,0],[.75,1.25,.6]))}
- // hair: tapered strands lying back along the scalp
- const sg=new THREE.CylinderGeometry(.003,.019,1,4,5);sg.translate(0,.5,0);warp(sg,v=>{v.z-=v.y*v.y*.38;v.x+=Math.sin(v.y*4)*.03});const N=6500,hr=new THREE.InstancedMesh(sg,new THREE.MeshPhysicalMaterial({color:0x1a0f09,roughness:.36,clearcoat:.4}),N),o=new THREE.Object3D(),c=new THREE.Color();hr.castShadow=true;hr.frustumCulled=false;let k=0;
- while(k<N){const u=V(R(-1,1),R(-.35,1),R(-1,1));if(u.lengthSq()>1)continue;u.normalize();if(u.z>.10&&u.y<.42+.38*u.z+.06*Math.sin(u.x*9))continue;if(u.y<.12&&Math.abs(u.x)>.5&&u.z>-.25)continue;
-  const p=V(u.x*.80,u.y*1.16,u.z*(u.z>0?.88:1.0)),nrm=V(u.x/.8,u.y/1.17,u.z).normalize(),dir=V(u.x*.35+(u.x>.15?.55:-.45),-.55-.5*Math.max(0,-u.z),u.z>.3?.30:-.55).addScaledVector(nrm,.15);dir.addScaledVector(nrm,-dir.dot(nrm)*.86).add(V(R(-.3,.3),R(-.3,.2),R(-.3,.3))).normalize();
-  o.position.copy(p).addScaledVector(nrm,-.01);const z=nrm.clone().addScaledVector(dir,-nrm.dot(dir)).normalize();o.quaternion.setFromRotationMatrix(m4.makeBasis(V().crossVectors(dir,z),dir,z));const l=R(.32,.66);o.scale.set(R(.8,1.5),l,l);o.updateMatrix();hr.setMatrixAt(k,o.matrix);hr.setColorAt(k,c.setRGB(R(.6,1.5),R(.6,1.4),R(.6,1.3)));k++}g.add(hr);
- const eb=new THREE.InstancedMesh(sg,hr.material,120);for(let i=0;i<120;i++){const s=i%2?1:-1,t=Math.random();o.position.set(s*mix(.14,.46,t),.385+.05*Math.sin(t*2.6)+R(-.022,.022),.80-.20*t*t);o.rotation.set(-.2,0,-s*(1.15+.35*t));o.scale.set(.8,.10,.05);o.updateMatrix();eb.setMatrixAt(i,o.matrix)}g.add(eb);
- const mt=meat(),nk=M(warp(cyl(.47,.52,.62,48,10,true),v=>{if(v.y<-.2)v.y+=.10*Math.sin(Math.atan2(v.x,v.z)*7)+.05*Math.sin(Math.atan2(v.x,v.z)*17)}),sk,[0,-1.10,-.16]);nk.material=sk.clone();nk.material.side=THREE.DoubleSide;nk.material.onBeforeCompile=sk.onBeforeCompile;nk.material.customProgramCacheKey=sk.customProgramCacheKey;g.add(nk,M(new THREE.SphereGeometry(.47,32,18),mt,[0,-1.36,-.16],[0,0,0],[1,.25,1]),M(cyl(.11,.12,.3,12),bone(),[0,-1.42,-.3]));
- for(let i=0;i<18;i++){const a=R(0,TAU),q=R(.3,.5);g.add(M(new THREE.SphereGeometry(R(.04,.09),10,8),mt,[Math.cos(a)*q,-1.40+R(-.06,.05),-.16+Math.sin(a)*q],[0,0,a],[.7,1.7,.7]))}
- g.visible=false;return g}
-
 /* ---------- the scenes ---------- */
 export class Endings{
  constructor(x){this.x=x;const{scene}=x;this.on=false;this.R=new Mine(scene,1);this.L=new Mine(scene,-1);this.saw=chainsaw();this.kn=pocketknife();this.you=yourHead();
@@ -157,7 +128,7 @@ Object.assign(Endings.prototype,{
   this.pose2(t,dt)},
  pose2(t,dt){const x=this.x,m=x.man,au=x.au,you=this.you,dn=ss(1.8,3.3,t),turn=ss(4.6,6.2,t),end=V(.05,1.38,-1.55);
   const p=V(-.35+.05*Math.sin(t*2)*(1-dn),4.1,-3.1).lerp(end,dn);you.position.copy(p);you.rotation.set(.10*(1-dn)-.10*dn,mix(-.75,.55,dn)-turn*.62,.10*(1-dn)*Math.sin(t*2.2)+.04);
-  this.view(V(.25,mix(3.7,2.5,ss(3,5.6,t)),mix(3.4,2.7,ss(3,5.6,t))),V(.02,mix(3.0,2.05,ss(2,5,t)),-2.6),50);if(this.cut){x.P.cam.copy(this.c);x.P.look.copy(this.l);this.cut=false}this.rate=.05;this.light(V(1.5,3.6,.6),mix(6,13,turn));
+  this.view(V(.25,mix(3.7,2.5,ss(3,5.6,t)),mix(3.4,3.0,ss(3,5.6,t))),V(.02,mix(3.0,1.88,ss(2,5,t)),-2.6),50);if(this.cut){x.P.cam.copy(this.c);x.P.look.copy(this.l);this.cut=false}this.rate=.05;this.light(V(1.5,3.6,.6),mix(6,13,turn));
   const top=V(0,1.18,-.12).applyQuaternion(you.quaternion).add(p),off=ss(6.4,7.3,t);m.curl(0,off>.1?[.4,.45,.5,.5,.55]:[.55,.72,.74,.76,.78]);m.place(0,top.add(V(-.05,.16,-.18)).lerp(V(-2.1,.36,-2.9),off),V(-1,.05,.2),V(-.25,.75,-.8),16);const g=1-ss(6.4,7.3,t);m.curl(1,[.3,.4,.45,.5,.5]);if(dn>.98&&g>0)m.place(1,V(.93,1.35,-1.75).lerp(V(2.15,.36,-2.85),1-g),V(0,1,.2),V(.55,.1,-1),7);else m.place(1,V(2.15,.36,-2.85),V(-1,0,-.25),V(.25,.42,-1),7);
   m.look.lerp(t<4?you.position:x.cam.position,.05);m.headTurn.z+=((t>5?.28:0)-m.headTurn.z)*.03;m.lean+=(mix(.15,.6,dn)-m.lean)*.05;
   if(t>0&&Math.random()<dt*(dn<1?38:0))this.gore(V(R(-.3,.3),-1.4,R(-.45,.15)).applyQuaternion(you.quaternion).add(p),2,.6,V(0,-1,0),.3);if(dn>=1&&t<11&&Math.random()<dt*26)x.blood.dot(end.x+R(-1,1)*Math.min(1.1,.4+(t-3.3)*.12),end.z+R(-.8,1)*Math.min(1,.4+(t-3.3)*.12),R(.08,.22),.4);

@@ -2,6 +2,7 @@
 // Units are decimetres. The table top is y = 0, the player sits at +z, the man stands at -z.
 import * as THREE from 'three';
 import {HAND} from './hand.js';
+import {maskHead,sack,rope} from './faces.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
 export const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 
@@ -206,17 +207,8 @@ const track=(pts)=>t=>{let i=0;while(i<pts.length-2&&t>pts[i+1][0])i++;return mi
 export class Man{
  constructor(scene){
   this.drench={value:0};this.slit={value:0};this.off=V(0,0,0);this.headTurn=new THREE.Euler();this.fall=0;this.shake=0;this.swing=0;
-  const sack=k=>proc({color:0x6f5638,roughness:.97,side:THREE.DoubleSide},{height:'float a=atan(p.x,p.z);float wv=sin(a*150.+2.*vn(p*9.))*sin(p.y*165.+2.*vn(p*7.));return .0035*wv+.06*fbm(p*4.)+.03*vn(p*13.)+.012*vn(p*vec3(60.,14.,60.));',
-   surf:`float d=fbm(vP*2.6);C*=.35+1.05*d;C*=.72+.45*vn(vP*vec3(26.,120.,26.))*vn(vec3(atan(vP.x,vP.z)*70.,vP.y*9.,1.))+.1;G=.97;
-   vec2 q=vec2(abs(vP.x)-.40,vP.y-.12+.05*sign(vP.x));float n=fbm(vP*9.)-.47;float eh=length(q*vec2(1.,1.25))+n*.16;if(vP.z>0.&&MASK>.5){float hole=smoothstep(.20,.16,eh);float br=smoothstep(.42,.16,eh);C=mix(C,vec3(.05,.022,.012),br*.75);if(hole>.5)discard;
-   float my=vP.y+.62+.06*cos(vP.x*5.);float seam=smoothstep(.035,.015,abs(my))*step(abs(vP.x),.46);float stv=smoothstep(.022,.010,abs(fract(vP.x*7.5+.2*my)-.5)/7.5)*step(abs(my),.13)*step(abs(vP.x),.46);C=mix(C,vec3(.012,.006,.004),max(seam,stv));C=mix(C,vec3(.09,.008,.006),smoothstep(.5,.0,abs(vP.x))*smoothstep(-.35,-.8,vP.y+.35*fbm(vP*5.))*.8);}
-   C=mix(C,vec3(.075,.007,.006),smoothstep(.56,.62,fbm(vP*3.1+8.))*.8);`,head:`const float MASK=${k}.;`}),burlap=sack(1),neck=sack(0);
-  const hd=warp(new THREE.SphereGeometry(1,96,72),v=>{const a=Math.atan2(v.x,v.z),y=v.y;let r=1+.05*Math.sin(a*7+y*5)*(1-y)*.5+.035*Math.sin(a*13-y*9);const low=ss(-.2,-1,y);v.x*=(.93-.18*low)*r;v.z*=(1.02-.2*low)*r;v.y=y*1.28;if(v.z>0){v.z+=.13*Math.exp(-((v.x/.17)**2+((y+.05)/.26)**2));const e=Math.exp(-(((Math.abs(v.x)-.4)/.24)**2+((y-.08)/.2)**2));v.z-=.17*e;v.z+=.07*Math.exp(-(((y-.36)/.13)**2+(v.x/.6)**2))}
-   if(y>.72){const k=(y-.72)/.28;v.x+=k*k*.13;v.y+=k*.05*Math.sin(a*3)}});
-  this.head=new THREE.Group();const face=M(hd,burlap);const inner=M(new THREE.SphereGeometry(.82,32,24),new THREE.MeshStandardMaterial({color:0x060403,roughness:1}),[0,.05,-.02],[0,0,0],[1,1.2,1]);
-  const eyeM=proc({color:0x6e5a4c,roughness:.16,clearcoat:1},{surf:'float v=1.-abs(2.*vn(vP*vec3(46.,46.,9.))-1.);C=mix(C,vec3(.30,.02,.015),smoothstep(.8,1.,v)*.8+.35*smoothstep(.10,.0,vP.z));float r=length(vP.xy);C=mix(C,vec3(.10,.075,.05),smoothstep(.064,.056,r)*step(0.,vP.z));C=mix(C,vec3(.0),smoothstep(.026,.021,r)*step(0.,vP.z));'});this.eyes=[-1,1].map(s=>{const e=G(M(new THREE.SphereGeometry(.13,24,18),eyeM));e.position.set(s*.38,.12-.05*s,.625);this.head.add(e);return e});
-  const rope=proc({color:0x6b5232,roughness:1},{height:'return .03*sin(atan(p.x,p.z)*60.+p.y*60.);',surf:'C*=.5+.8*fbm(vP*9.);'});
-  this.head.add(face,inner,M(new THREE.TorusGeometry(.74,.065,10,60),rope,[0,-1.16,0],[Math.PI/2+.08,0,0]),M(new THREE.TorusGeometry(.73,.06,10,60),rope,[0,-1.05,0],[Math.PI/2-.06,0,0]),M(warp(cyl(.76,1.15,.6,64,6,true),v=>{const a=Math.atan2(v.x,v.z),k=.3-v.y;v.multiply(V(1+k*.16*Math.sin(a*9),1,1+k*.16*Math.sin(a*9)));v.y+=k*.12*Math.sin(a*6+1)}),neck,[0,-1.45,0]));
+  const mk=maskHead(),neck=sack(0),rp=rope(.74);this.head=mk.g;this.eyes=mk.eyes;this.blink=mk.blink;this.nextBlink=2;
+  this.head.add(M(new THREE.TorusGeometry(.74,.065,14,120),rp,[0,-1.16,0],[Math.PI/2+.08,0,0]),M(new THREE.TorusGeometry(.73,.06,14,120),rp,[0,-1.05,0],[Math.PI/2-.06,0,0]),M(warp(cyl(.76,1.15,.6,64,6,true),v=>{const a=Math.atan2(v.x,v.z),k=.3-v.y;v.multiply(V(1+k*.16*Math.sin(a*9),1,1+k*.16*Math.sin(a*9)));v.y+=k*.12*Math.sin(a*6+1)}),neck,[0,-1.45,0]));
   const shirt=cloth(0x2a2622);const torso=M(warp(new THREE.SphereGeometry(1,72,60),v=>{const y=v.y,a=Math.atan2(v.x,v.z);const w=mix(2.05,1.75,ss(.2,-1,y))+.45*Math.exp(-(((y-.42)/.28)**2));v.x*=w*(1+.012*Math.sin(y*22+a*3));v.z*=1.28*(1+.02*Math.sin(y*17+a*5));v.y*=3}),shirt);
   const ap=proc({color:0x2c1a10,roughness:.45,clearcoat:.35,clearcoatRoughness:.35,side:THREE.DoubleSide},{height:'return -.006*exp(-cell(p*32.)*6.)+.08*fbm(p*2.2);',surf:'float n=fbm(vP*3.);C*=.5+1.*n;float s=smoothstep(.53-.3*uD,.6-.3*uD,fbm(vP*vec3(2.2,.9,2.2)+2.)+uD*.12*smoothstep(-.5,2.6,vP.y));C=mix(C,vec3(.075,.004,.004),s*.9);G=mix(G+.2*(n-.5),.2,s);',head:'uniform float uD;',uniforms:{uD:this.drench}});
   const apron=M(warp(new THREE.SphereGeometry(1.03,60,60,Math.PI*.5-1.0,2.0,.75,2.0),v=>{const y=v.y,w=mix(2.05,1.75,ss(.2,-1,y))+.45*Math.exp(-(((y-.42)/.28)**2));v.x*=w*.98;v.z*=1.36;v.y*=3}),ap);
@@ -235,7 +227,7 @@ export class Man{
   this.neck=M(cyl(.56,.64,1,40,12),nk);this.stump=new THREE.Group();const st=M(new THREE.SphereGeometry(.57,36,20),meat(),[0,0,0],[0,0,0],[1,.32,1]);this.stump.add(st);for(let i=0;i<26;i++){const a=Math.random()*TAU,q=.2+Math.random()*.32;this.stump.add(M(new THREE.SphereGeometry(.05+Math.random()*.07,10,8),st.material,[Math.cos(a)*q,.10+Math.random()*.08,Math.sin(a)*q],[0,0,a],[1.6,.7,.8]))}
   this.stump.add(M(cyl(.13,.15,.42,12,4),bone(),[0,.16,-.12]),M(cyl(.09,.09,.3,18,1,true),proc({color:0x8a3a34,roughness:.2,side:THREE.DoubleSide}),[0,.18,.2]));this.under=this.stump.clone();this.under.rotation.x=Math.PI;this.under.position.y=-1.02;this.under.visible=false;this.head.add(this.under);this.stump.visible=false;scene.add(this.neck,this.stump);this.skirt=this.head.children.filter(o=>o.position.y<-.9&&o!==this.under);
   this.look=V(0,3,3);this.lean=0;this.hp=V(0,5.1,-5.25)}
- reset(){this.off.set(0,0,0);this.fall=this.shake=this.swing=this.lean=0;this.headTurn.set(0,0,0);this.free=false;this.dead=false;this.drench.value=this.slit.value=0;this.stump.visible=this.under.visible=false;this.neck.visible=true;for(const o of this.skirt)o.visible=true;this.head.visible=true}
+ reset(){this.off.set(0,0,0);this.fall=this.shake=this.swing=this.lean=0;this.headTurn.set(0,0,0);this.free=false;this.dead=false;this.nextBlink=0;this.drench.value=this.slit.value=0;this.stump.visible=this.under.visible=false;this.neck.visible=true;for(const o of this.skirt)o.visible=true;this.head.visible=true}
  grip(k,c){this.curl(k,[c,c,c,c,c])}
  curl(k,c){const b=this.arms[k].h.bones,q=this.arms[k].curl;for(let i=0;i<5;i++)q[i]+=(c[i]-q[i])*.35;for(let i=1;i<5;i++){const f=FING[i],v=q[i];b[f[0]].rotation.x=-1.25*v;b[f[1]].rotation.x=-1.45*v;b[f[2]].rotation.x=-.85*v}const v=q[0];b[1].rotation.set(-.35*v,-.5*v,-.1);b[2].rotation.set(-.3*v,-.6*v,0);b[3].rotation.set(-.2*v,-.7*v,0)}
  // Put a fist at p round a handle along x. z is only a hint for the forearm: the wrist lines itself up with the elbow.
@@ -247,7 +239,8 @@ export class Man{
   const br=Math.sin(t*1.25),o=this.off,f=this.fall,sk=this.shake,j=()=>(Math.random()-.5)*sk;this.sw=(this.sw||0)+(this.swing-(this.sw||0))*Math.min(1,dt*9);
   this.body.position.set(Math.sin(t*.31)*.06+o.x+j()*.1,1.2+br*.035+o.y-f*.5,-6.35+this.lean*.75+o.z+f*.6);this.body.scale.set(1+br*.008,1,1+br*.018);this.body.rotation.set(.2+this.lean*.14+f*.95,-.16*this.sw,Math.sin(t*.31)*.015);
   if(!this.free){this.head.position.copy(this.hp).add(o).add(V(Math.sin(t*.37)*.06+j()*.16-.12*this.sw,br*.04-this.lean*.75-f*2.65+j()*.1,this.lean*1.05+f*2.0));const m=new THREE.Matrix4().lookAt(this.look,this.head.position,V(Math.sin(t*.23)*.16+.1,1,0)),q=new THREE.Quaternion().setFromRotationMatrix(m);(this.hq||=q.clone()).slerp(q,1-Math.pow(this.dead?.9:.02,dt));this.head.quaternion.copy(this.hq).multiply(new THREE.Quaternion().setFromEuler(this.headTurn))}
-  for(const e of this.eyes)e.rotation.set(this.dead?-.7:Math.sin(t*2.7)*.04,Math.sin(t*1.9)*.05,0);
+  for(const e of this.eyes)e.rotation.set(this.dead?-.28:Math.sin(t*2.7)*.04,Math.sin(t*1.9)*.05,0);
+  if(this.dead)this.blink.value+=(.42-this.blink.value)*Math.min(1,dt*3);else{if(t>this.nextBlink){this.nextBlink=t+2.5+Math.random()*4.5;this.bt=0}this.bt=(this.bt??9)+dt;this.blink.value=.86-.86*Math.max(0,1-Math.abs(this.bt-.08)/.08)}
   // neck runs from the collar to the skull
   const base=V(0,2.62,.12).applyQuaternion(this.body.quaternion).add(this.body.position),top=this.free?base.clone().add(V(0,.62,.12).applyQuaternion(this.body.quaternion)):V(0,-.48,-.06).applyQuaternion(this.hq).add(this.head.position),dn=top.clone().sub(base),L=dn.length();dn.divideScalar(L||1);this.neck.position.copy(base).addScaledVector(dn,L/2);this.neck.scale.y=L;this.neck.quaternion.setFromUnitVectors(V(0,1,0),dn);this.stump.position.copy(top);this.stump.quaternion.copy(this.neck.quaternion);this.throat=top.clone().lerp(base,.42);
   for(const a of this.arms){
