@@ -38,6 +38,11 @@ export class Audio{
 
  /* effects */
  get t(){return this.c.currentTime}
+ note(i){const f=[196,233,294,349][i]||196,g=this.env(this.t,.004,.13,.12,.5,this.fx,.5);this.osc(this.t,'triangle',f,.7,g);this.osc(this.t,'sine',f*2.01,.5,g)}
+ zap(){const t=this.t;for(let i=0;i<7;i++)this.noise(t+i*.035,.03,'highpass',2600,1,.5,this.fx,.1);const g=this.env(t,.002,.14,.2,.08,this.fx,.1);this.osc(t,'sawtooth',110,.3,g)}
+ gurgle(){const t=this.t;for(let i=0;i<14;i++){const g=this.env(t+i*.09+Math.random()*.05,.01,.12,.02,.07,this.fx,.15);this.osc(t+i*.09,'sine',150+Math.random()*160,.1,g,0,90)}this.noise(t,1.4,'bandpass',420,2,.3,this.fx,.1,240)}
+ grunt(d=.5,v=.3){const t=this.t,o=this.c.createOscillator(),g=this.env(t,.05,v,d*.5,d*.5,this.fx,.35);o.type='sawtooth';o.frequency.setValueAtTime(92,t);o.frequency.linearRampToValueAtTime(118,t+d*.3);o.frequency.linearRampToValueAtTime(62,t+d);for(const[f,q,k]of[[480,4,1],[900,6,.5]]){const b=this.c.createBiquadFilter(),h=this.c.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=q;h.gain.value=k*1.6;o.connect(b);b.connect(h);h.connect(g)}o.start(t);o.stop(t+d+.1)}
+ saw(load,on){if(!this.cs){if(!on)return;const c=this.c,g=c.createGain(),w=c.createWaveShaper(),f=c.createBiquadFilter(),a=c.createOscillator(),b=c.createOscillator(),l=c.createOscillator(),lg=c.createGain();w.curve=this.shape;f.type='lowpass';f.frequency.value=1500;g.gain.value=0;a.type=b.type='sawtooth';l.type='square';l.frequency.value=27;lg.gain.value=.4;const m=c.createGain();m.gain.value=.6;a.connect(m);b.connect(m);l.connect(lg);lg.connect(m.gain);m.connect(w);w.connect(f);f.connect(g);g.connect(this.fx);a.start();b.start();l.start();this.cs={g,f,a,b,l}}const t=this.t,s=this.cs,q=on?70+75*load:40;s.a.frequency.setTargetAtTime(q,t,.08);s.b.frequency.setTargetAtTime(q*1.507,t,.08);s.l.frequency.setTargetAtTime(20+26*load,t,.08);s.f.frequency.setTargetAtTime(900+1900*load,t,.06);s.g.gain.setTargetAtTime(on?.055+.05*load:0,t,on?.06:.2)}
  heart(v=.5){for(const[d,k]of[[0,1],[.2,.65]]){const g=this.env(this.t+d,.005,v*k,.03,.16,this.fx,0);this.osc(this.t+d,'sine',64,.2,g,0,36)}}
  steel(t,v=.3,k=1){for(const[f,d]of[[2130,.5],[3370,.34],[5210,.2],[871,.28]]){const g=this.env(t,.001,v*.25,.01,d,this.fx,.4);this.osc(t,'sine',f*k,d+.1,g)}}
  whoosh(){this.noise(this.t,.24,'bandpass',500,1.2,.35,this.fx,.1,1900)}
