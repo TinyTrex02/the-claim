@@ -4,7 +4,9 @@ First-person 3D horror timing game for the browser. Your hand is strapped to a t
 
 **18+.** Contains graphic mutilation, blood and loud sounds.
 
-## Run
+**[Play it in your browser](https://tinytrex02.github.io/the-claim/)**
+
+## Run locally
 
 ```bash
 python3 -m http.server 8000
