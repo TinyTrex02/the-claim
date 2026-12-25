@@ -20,7 +20,7 @@ float fbm(vec3 p){return .53*vn(p)+.265*vn(p*2.03+7.1)+.14*vn(p*4.12+21.5);}
 float cell(vec3 p){return textureLod(tC,p/16.,0.).r;}
 `;
 // height: GLSL body of float hgt(vec3 p). surf: may change C (colour), G (roughness), N (bump strength).
-export function proc(params,{head='',vhead='',vert='',height='return 0.;',surf='',uniforms={},bump=1,pre=''}){
+export function proc(params,{head='',vhead='',vert='',height='return 0.;',surf='',uniforms={},bump=1,pre=''}={}){
  const m=new THREE.MeshPhysicalMaterial(params);
  const patch=s=>{Object.assign(s.uniforms,lattice,uniforms);
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;\n'+vhead).replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;\n'+vert);
@@ -38,7 +38,7 @@ export function proc(params,{head='',vhead='',vert='',height='return 0.;',surf='
 const leather=(c,r=.55)=>proc({color:c,roughness:r,clearcoat:.12,clearcoatRoughness:.4},{height:'return -.0055*exp(-cell(p*40.)*6.)+.02*fbm(p*5.);',surf:'float n=fbm(vP*4.);C*=.55+.9*n;G+=.25*(fbm(vP*11.)-.5);'});
 const steel=(c=0x8d9092,r=.34)=>proc({color:c,metalness:.86,roughness:r,envMapIntensity:2.4},{height:'return .0016*vn(p*vec3(90.,90.,14.))+.004*fbm(p*7.);',surf:'float n=fbm(vP*5.+3.);float rust=smoothstep(.55,.72,n);C=mix(C*(.65+.5*fbm(vP*17.)),vec3(.13,.055,.025),rust*.75);G=mix(G+.22*(fbm(vP*26.)-.4),.85,rust);'});
 const wood=(c,s='vec3(9.,9.,1.1)')=>proc({color:c,roughness:.6},{height:`float g=vn(p*${s}*3.);return .012*g+.006*vn(p*${s}*11.);`,surf:`float g=fbm(p0(vP)*${s});C*=.45+1.*g;C*=.75+.4*vn(vP*${s}*9.);G+=.2*(g-.5);`,head:'vec3 p0(vec3 p){return p+.25*fbm(p*1.3);}'});
-const cloth=(c)=>proc({color:c,roughness:.95,sheen:.3,sheenRoughness:.8},{height:'return .012*vn(p*vec3(70.,22.,70.))+.012*vn(p*vec3(22.,70.,22.))+.16*fbm(p*vec3(1.6,.8,1.6));',surf:'C*=.6+.7*fbm(vP*2.2);'});
+const cloth=(c,o={})=>proc({color:c,roughness:.95,sheen:.3,sheenRoughness:.8},{height:'return .012*vn(p*vec3(70.,22.,70.))+.012*vn(p*vec3(22.,70.,22.))+.16*fbm(p*vec3(1.6,.8,1.6));',surf:'C*=.6+.7*fbm(vP*2.2);',...o});
 export const meat=()=>proc({color:0x5a0606,roughness:.22,clearcoat:1,clearcoatRoughness:.1},{height:'return .03*fbm(p*34.);',surf:'float n=fbm(vP*42.);C=mix(vec3(.09,.002,.003),vec3(.42,.045,.035),smoothstep(.3,.7,n));C=mix(C,vec3(.62,.38,.2),smoothstep(.66,.75,fbm(vP*30.+4.))*.6);'});
 export const bone=()=>proc({color:0xcfc0a0,roughness:.45,clearcoat:.4},{height:'return .012*fbm(p*50.);',surf:'C=mix(C,vec3(.25,.02,.015),smoothstep(.42,.62,fbm(vP*28.)));'});
 
@@ -76,8 +76,8 @@ const HV='attribute float aF,aT;attribute vec2 aL;varying float vF,vT;varying ve
 const HVERT=`vF=aF;vT=aT;vL=aL;{int k=int(aF+.5);float g=exp(-pow((aT-uCut[k])/.13,2.));if(aT>-.5){transformed-=normal*uW[k]*.022*exp(-pow((aT-uCut[k])/.04,2.));transformed.y-=max(aL.y+.03,0.)*uSq[k]*.75*g;transformed.x+=aL.x*uSq[k]*.7*g*(k==0?-.4:-1.)*-1.;}}`;
 const HF='varying float vF,vT;varying vec2 vL;uniform float uW[5],uCut[5],uGone[5],uB,uPale,uKeep;float gT;\n';
 const PRE=k=>`int K=int(vF+.5);float rag=vT+(fbm(vP*vec3(26.))-.47)*.10;${k?`if(vT<uCut[K]-.12||rag<uCut[K])discard;`:`if(uGone[K]>.5&&rag>uCut[K])discard;`}`;
-export function skin(keep=false,player=true){
- const u={...uni,uKeep:{value:keep?1:0}};
+export function skin(keep=false,U=uni){
+ const u={...U,uKeep:{value:keep?1:0}};
  const m=proc({color:0xffffff,roughness:.5,clearcoat:.28,clearcoatRoughness:.42,side:THREE.DoubleSide,sheen:.35,sheenRoughness:.5,sheenColor:new THREE.Color(.5,.16,.09)},{uniforms:u,vhead:HV,vert:HVERT,head:HF,pre:PRE(keep),bump:1,
  height:`float t=vT;float h=-.0011*exp(-cell(p*vec3(76.,76.,58.))*6.)+.0035*vn(p*vec3(30.,30.,9.));float top=smoothstep(-.02,.06,vL.y);
   float wr=(exp(-pow((t-.42)/.055,2.))+.8*exp(-pow((t-.74)/.04,2.)));h-=.010*wr*top*smoothstep(.15,.9,sin(t*150.+3.*vn(p*12.)));h+=.010*fbm(p*9.);
@@ -183,12 +183,29 @@ export function room(scene){
  const n=260,dp=new Float32Array(n*3);for(let i=0;i<n;i++)dp.set([(Math.random()-.5)*9,Math.random()*7,Math.random()*6-6],i*3);const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
  const dust=new THREE.Points(dg,new THREE.PointsMaterial({color:0xffdcae,size:.02,map:(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),q=g.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'#fff');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)})(),transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(dust);
  const cone=new THREE.Mesh(new THREE.CylinderGeometry(.9,5.2,9.4,48,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,vertexShader:'varying vec3 n,e;varying float y;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;y=uv.y;gl_Position=projectionMatrix*p;}',fragmentShader:'varying vec3 n,e;varying float y;void main(){float f=pow(abs(dot(normalize(n),normalize(e))),2.5);gl_FragColor=vec4(vec3(1.,.72,.42)*f*y*y*.07,1.);}'}));cone.position.set(0,4,-1.3);scene.add(cone);
- return{bulb,dust,cone};
+ return{bulb,dust,cone,sleeve};
 }
+
+/* ---------- limbs: a single tube bent smoothly round the elbow ---------- */
+class Limb{
+ constructor(mat,t0,t1,rad,rings=44,seg=30){Object.assign(this,{t0,t1,rad,rings,seg});const n=(rings+1)*(seg+1),g=this.g=new THREE.BufferGeometry(),ix=[];this.p=new Float32Array(n*3);const rest=new Float32Array(n*3);
+  for(let i=0;i<=rings;i++)for(let j=0;j<=seg;j++){const a=j/seg*TAU,q=(i*(seg+1)+j)*3,t=mix(t0,t1,i/rings),k=rad(t,a,0);rest.set([Math.cos(a)*k,t*5.8,Math.sin(a)*k],q);if(i<rings&&j<seg){const o=i*(seg+1)+j;ix.push(o,o+1,o+seg+1,o+1,o+seg+2,o+seg+1)}}
+  g.setAttribute('position',new THREE.BufferAttribute(this.p,3));g.setAttribute('aR',new THREE.BufferAttribute(rest,3));g.setIndex(ix);this.m=new THREE.Mesh(g,mat);this.m.castShadow=this.m.receiveShadow=true;this.m.frustumCulled=false}
+ set(S,E,W,out){                                                // shoulder, elbow, wrist, and the direction the elbow points
+  const a=S.distanceTo(E),b=E.distanceTo(W),R=.62,A=E.clone().lerp(S,R/a),B=E.clone().lerp(W,R/b),arc=R*1.75,tot=a-R+arc+b-R,P=V(),T=V(),n1=E.clone().sub(S).normalize(),n2=W.clone().sub(E).normalize(),bend=1-cl(n1.dot(n2),-1,1),N=V().crossVectors(n1,out).normalize(),U=V();
+  for(let i=0;i<=this.rings;i++){const t=mix(this.t0,this.t1,i/this.rings);let d=t*tot;
+   if(d<a-R){P.copy(S).addScaledVector(n1,d);T.copy(n1)}else if(d<a-R+arc){const u=(d-a+R)/arc,v=1-u;P.set(0,0,0).addScaledVector(A,v*v).addScaledVector(E,2*u*v).addScaledVector(B,u*u);T.copy(n1).multiplyScalar(v).addScaledVector(n2,u).normalize()}else{P.copy(B).addScaledVector(n2,d-a+R-arc);T.copy(n2)}
+   U.crossVectors(N,T).normalize();const near=Math.exp(-(((d-(a-R+arc/2))/.55)**2));
+   for(let j=0;j<=this.seg;j++){const an=j/this.seg*TAU,c=Math.cos(an),s=Math.sin(an);let k=this.rad(t,an,bend);k*=1+near*bend*(-c*.12-Math.max(0,c)*.10);const q=(i*(this.seg+1)+j)*3;for(const[x,l]of[[0,'x'],[1,'y'],[2,'z']])this.p[q+x]=P[l]+(U[l]*c+N[l]*s)*k}}
+  this.g.attributes.position.needsUpdate=true;this.g.computeVertexNormals();const no=this.g.attributes.normal,w=this.seg+1;for(let i=0;i<=this.rings;i++){const x=i*w,y=x+this.seg,v=V().fromBufferAttribute(no,x).add(U.fromBufferAttribute(no,y)).normalize();no.setXYZ(x,v.x,v.y,v.z);no.setXYZ(y,v.x,v.y,v.z)}}
+}
+const RESTV={vhead:'attribute vec3 aR;\n',vert:'vP=aR;'};
+const track=(pts)=>t=>{let i=0;while(i<pts.length-2&&t>pts[i+1][0])i++;return mix(pts[i][1],pts[i+1][1],ss(pts[i][0],pts[i+1][0],t))};
 
 /* ---------- the man ---------- */
 export class Man{
  constructor(scene){
+  this.drench={value:0};this.slit={value:0};this.off=V(0,0,0);this.headTurn=new THREE.Euler();this.fall=0;this.shake=0;this.swing=0;
   const sack=k=>proc({color:0x6f5638,roughness:.97,side:THREE.DoubleSide},{height:'float a=atan(p.x,p.z);float wv=sin(a*150.+2.*vn(p*9.))*sin(p.y*165.+2.*vn(p*7.));return .0035*wv+.06*fbm(p*4.)+.03*vn(p*13.)+.012*vn(p*vec3(60.,14.,60.));',
    surf:`float d=fbm(vP*2.6);C*=.35+1.05*d;C*=.72+.45*vn(vP*vec3(26.,120.,26.))*vn(vec3(atan(vP.x,vP.z)*70.,vP.y*9.,1.))+.1;G=.97;
    vec2 q=vec2(abs(vP.x)-.40,vP.y-.12+.05*sign(vP.x));float n=fbm(vP*9.)-.47;float eh=length(q*vec2(1.,1.25))+n*.16;if(vP.z>0.&&MASK>.5){float hole=smoothstep(.20,.16,eh);float br=smoothstep(.42,.16,eh);C=mix(C,vec3(.05,.022,.012),br*.75);if(hole>.5)discard;
@@ -201,27 +218,47 @@ export class Man{
   const rope=proc({color:0x6b5232,roughness:1},{height:'return .03*sin(atan(p.x,p.z)*60.+p.y*60.);',surf:'C*=.5+.8*fbm(vP*9.);'});
   this.head.add(face,inner,M(new THREE.TorusGeometry(.74,.065,10,60),rope,[0,-1.16,0],[Math.PI/2+.08,0,0]),M(new THREE.TorusGeometry(.73,.06,10,60),rope,[0,-1.05,0],[Math.PI/2-.06,0,0]),M(warp(cyl(.76,1.15,.6,64,6,true),v=>{const a=Math.atan2(v.x,v.z),k=.3-v.y;v.multiply(V(1+k*.16*Math.sin(a*9),1,1+k*.16*Math.sin(a*9)));v.y+=k*.12*Math.sin(a*6+1)}),neck,[0,-1.45,0]));
   const shirt=cloth(0x2a2622);const torso=M(warp(new THREE.SphereGeometry(1,72,60),v=>{const y=v.y,a=Math.atan2(v.x,v.z);const w=mix(2.05,1.75,ss(.2,-1,y))+.45*Math.exp(-(((y-.42)/.28)**2));v.x*=w*(1+.012*Math.sin(y*22+a*3));v.z*=1.28*(1+.02*Math.sin(y*17+a*5));v.y*=3}),shirt);
-  const ap=proc({color:0x2c1a10,roughness:.45,clearcoat:.35,clearcoatRoughness:.35,side:THREE.DoubleSide},{height:'return -.006*exp(-cell(p*32.)*6.)+.08*fbm(p*2.2);',surf:'float n=fbm(vP*3.);C*=.5+1.*n;float s=smoothstep(.53,.6,fbm(vP*vec3(2.2,.9,2.2)+2.));C=mix(C,vec3(.075,.004,.004),s*.9);G=mix(G+.2*(n-.5),.2,s);'});
+  const ap=proc({color:0x2c1a10,roughness:.45,clearcoat:.35,clearcoatRoughness:.35,side:THREE.DoubleSide},{height:'return -.006*exp(-cell(p*32.)*6.)+.08*fbm(p*2.2);',surf:'float n=fbm(vP*3.);C*=.5+1.*n;float s=smoothstep(.53-.3*uD,.6-.3*uD,fbm(vP*vec3(2.2,.9,2.2)+2.)+uD*.12*smoothstep(-.5,2.6,vP.y));C=mix(C,vec3(.075,.004,.004),s*.9);G=mix(G+.2*(n-.5),.2,s);',head:'uniform float uD;',uniforms:{uD:this.drench}});
   const apron=M(warp(new THREE.SphereGeometry(1.03,60,60,Math.PI*.5-1.0,2.0,.75,2.0),v=>{const y=v.y,w=mix(2.05,1.75,ss(.2,-1,y))+.45*Math.exp(-(((y-.42)/.28)**2));v.x*=w*.98;v.z*=1.36;v.y*=3}),ap);
   this.body=G(torso,apron);this.body.position.set(0,1.2,-6);this.body.rotation.x=.2;
   scene.add(this.body,this.head);
   const glove=proc({color:0x17120f,roughness:.42,clearcoat:.5,clearcoatRoughness:.3},{height:'return -.0035*exp(-cell(p*52.)*6.)+.03*fbm(p*8.);',surf:'float n=fbm(vP*6.);C*=.5+1.1*n;float s=smoothstep(.5,.58,fbm(vP*4.+5.));C=mix(C,vec3(.10,.004,.005),s*.85);G=mix(G+.2*(n-.5),.16,s);'});
-  const arm=proc({color:0xffffff,roughness:.6},{height:'return -.002*exp(-cell(p*60.)*6.)+.04*fbm(p*4.);',surf:'float a=fbm(vP*3.);C=mix(vec3(.22,.12,.08),vec3(.38,.23,.165),a);C=mix(C,vec3(.05,.03,.02),smoothstep(.55,.6,vn(vP*vec3(40.,6.,40.)))*.35);C=mix(C,vec3(.10,.005,.005),smoothstep(.57,.63,fbm(vP*3.3+2.))*.9);'});
+  const arm=proc({color:0xffffff,roughness:.6},{...RESTV,height:'return -.002*exp(-cell(p*60.)*6.)+.03*fbm(p*4.);',surf:'float a=fbm(vP*3.);C=mix(vec3(.22,.12,.08),vec3(.38,.23,.165),a);C=mix(C,vec3(.05,.03,.02),smoothstep(.55,.6,vn(vP*vec3(40.,6.,40.)))*.35);C=mix(C,vec3(.10,.005,.005),smoothstep(.57,.63,fbm(vP*3.3+2.))*.9);'});
+  // forearm: thick muscle below the elbow, thin at the wrist. sleeve: rolled above the elbow
+  const fr=track([[.38,.44],[.52,.47],[.62,.50],[.72,.44],[.86,.32],[.96,.27],[1,.28]]),sr=track([[0,.78],[.1,.82],[.25,.75],[.40,.66],[.50,.63],[.53,.68],[.56,.69],[.575,.56],[.58,.42]]);
+  const sleeve=cloth(0x2a2622,RESTV);sleeve.side=THREE.DoubleSide;
   this.arms=[-1,1].map(s=>{const h=makeHand(glove,1),hg=new THREE.Group(),inn=new THREE.Group();inn.add(h.mesh);h.mesh.position.set(-.16,.14,.30);if(s>0)hg.scale.x=-1;hg.add(inn);hg.scale.multiplyScalar(1.22);
-   const cuff=M(lathe([[.33,-.1],[.36,.1],[.43,.5],[.47,.62],[.45,.62],[.4,.45]]),glove);const fore=M(lathe([[.24,0],[.27,.4],[.36,1.1],[.45,1.8],[.46,2.3],[.4,2.8]]),arm);const up=M(warp(lathe([[.52,.05],[.57,.3],[.62,1.2],[.76,2.2],[.85,2.9],[.7,3.4]],48),v=>{const a=Math.atan2(v.x,v.z);v.x*=1+.03*Math.sin(v.y*11+a*3);v.z*=1+.03*Math.sin(v.y*11+a*3)}),shirt);const roll=M(new THREE.TorusGeometry(.53,.13,14,40),shirt);
-   const elb=M(new THREE.SphereGeometry(.47,28,20),arm);scene.add(hg,cuff,fore,up,roll,elb);return{s,h,hg,cuff,fore,up,roll,elb,sh:V(),wr:V(),pole:V(s*.8,.15,-.35),curl:1}});
-  this.look=V(0,3,3);this.lean=0;this.hp=V(0,5.1,-4.9)}
- grip(k,c){const b=this.arms[k].h.bones;for(let i=1;i<5;i++){const f=FING[i];b[f[0]].rotation.x=-1.25*c;b[f[1]].rotation.x=-1.45*c;b[f[2]].rotation.x=-.85*c}b[1].rotation.set(-.35*c,-.5*c,-.1);b[2].rotation.set(-.3*c,-.6*c,0);b[3].rotation.set(-.2*c,-.7*c,0)}
- place(k,p,x,z){                                                // put a fist at p with the handle along x and the forearm leaving along z
-  const a=this.arms[k],X=x.clone().normalize(),Z=z.clone();Z.addScaledVector(X,-Z.dot(X)).normalize();const Y=V().crossVectors(Z,X);
-  a.hg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));a.hg.position.copy(p);a.wr.copy(p).addScaledVector(Z,1.22).addScaledVector(Y,.3)}
+   const cuff=M(lathe([[.31,-.12],[.33,.05],[.38,.3],[.42,.5],[.40,.52],[.34,.3]]),glove),del=M(new THREE.SphereGeometry(.80,30,22),shirt),f=new Limb(arm,.40,1,(t,a)=>fr(t)*(1+.035*Math.sin(a*2+t*7))),u=new Limb(sleeve,0,.58,(t,a,b)=>sr(t)*(1+.022*Math.sin(t*70+a*2)*ss(.1,.3,t)*(.6+b)+.02*Math.sin(a*3+t*20)));
+   scene.add(hg,cuff,del,f.m,u.m);return{s,h,hg,cuff,del,f,u,sh:V(),el:V(s*3,2,-5),p:V(s*2,.4,-2.8),x:V(-1,0,0),z:V(0,.4,-1),fix:false,soft:0,cp:null,cx:V(),cz:V(),curl:five()}});
+  // neck, hidden by the sack until the endings need it
+  const nk=proc({color:0xffffff,roughness:.55},{head:'uniform float uN;',uniforms:{uN:this.slit},height:'return -.002*exp(-cell(p*50.)*6.)+.03*fbm(p*5.);',surf:'float a=atan(vP.x,vP.z),n=fbm(vP*9.);C=mix(vec3(.23,.13,.085),vec3(.36,.22,.155),fbm(vP*3.));float y=vP.y-.08-.05*a*a+.05*(n-.5);float on=(1.-smoothstep(mix(-1.7,1.15,uN),mix(-1.5,1.35,uN),a))*step(.01,uN)*step(-1.35,a);float gp=on*(1.-smoothstep(.07*cos(a*1.05),.15*cos(a*1.05)+.015,abs(y)));float run=on*step(y,.04)*smoothstep(.30,.55,vn(vec3(a*7.,3.,1.))+.35*uN+y*.35);C=mix(C,vec3(.10,.003,.004),run*.95);G=mix(G,.12,run);C=mix(C,mix(vec3(.03,0.,0.),vec3(.35,.03,.025),smoothstep(.4,.7,fbm(vP*24.))),gp);G=mix(G,.08,gp);N=1.-.5*run;'});
+  this.neck=M(cyl(.56,.64,1,40,12),nk);this.stump=new THREE.Group();const st=M(new THREE.SphereGeometry(.57,36,20),meat(),[0,0,0],[0,0,0],[1,.32,1]);this.stump.add(st);for(let i=0;i<26;i++){const a=Math.random()*TAU,q=.2+Math.random()*.32;this.stump.add(M(new THREE.SphereGeometry(.05+Math.random()*.07,10,8),st.material,[Math.cos(a)*q,.10+Math.random()*.08,Math.sin(a)*q],[0,0,a],[1.6,.7,.8]))}
+  this.stump.add(M(cyl(.13,.15,.42,12,4),bone(),[0,.16,-.12]),M(cyl(.09,.09,.3,18,1,true),proc({color:0x8a3a34,roughness:.2,side:THREE.DoubleSide}),[0,.18,.2]));this.under=this.stump.clone();this.under.rotation.x=Math.PI;this.under.position.y=-1.02;this.under.visible=false;this.head.add(this.under);this.stump.visible=false;scene.add(this.neck,this.stump);this.skirt=this.head.children.filter(o=>o.position.y<-.9&&o!==this.under);
+  this.look=V(0,3,3);this.lean=0;this.hp=V(0,5.1,-5.25)}
+ reset(){this.off.set(0,0,0);this.fall=this.shake=this.swing=this.lean=0;this.headTurn.set(0,0,0);this.free=false;this.dead=false;this.drench.value=this.slit.value=0;this.stump.visible=this.under.visible=false;this.neck.visible=true;for(const o of this.skirt)o.visible=true;this.head.visible=true}
+ grip(k,c){this.curl(k,[c,c,c,c,c])}
+ curl(k,c){const b=this.arms[k].h.bones,q=this.arms[k].curl;for(let i=0;i<5;i++)q[i]+=(c[i]-q[i])*.35;for(let i=1;i<5;i++){const f=FING[i],v=q[i];b[f[0]].rotation.x=-1.25*v;b[f[1]].rotation.x=-1.45*v;b[f[2]].rotation.x=-.85*v}const v=q[0];b[1].rotation.set(-.35*v,-.5*v,-.1);b[2].rotation.set(-.3*v,-.6*v,0);b[3].rotation.set(-.2*v,-.7*v,0)}
+ // Put a fist at p round a handle along x. z is only a hint for the forearm: the wrist lines itself up with the elbow.
+ // soft > 0 makes an empty hand drift there with weight instead of snapping.
+ place(k,p,x,z,soft=0,fix=false){const a=this.arms[k];a.p.copy(p);a.x.copy(x).normalize();a.z.copy(z).normalize();a.soft=soft;a.fix=fix}
+ touch(k,tip,soft=9){const Z=V(this.arms[k].s*.30,.62,-.72).normalize(),X=V(-1,0,0);X.addScaledVector(Z,-X.dot(Z)).normalize();const Y=V().crossVectors(Z,X);this.place(k,tip.clone().addScaledVector(Z,1.24).addScaledVector(Y,-.27).addScaledVector(X,this.arms[k].s*.30),X,Z,soft,true)}
+ bend(a,W){const A=3.05,B=2.62,d=W.clone().sub(a.sh),L=Math.min(d.length(),A+B-.03),n=d.normalize(),c=cl((A*A+L*L-B*B)/(2*A*L),-1,1),po=V(a.s*.75,-.62,-.42);po.addScaledVector(n,-po.dot(n)).normalize();const e=a.sh.clone().addScaledVector(n,A*c).addScaledVector(po,A*Math.sqrt(1-c*c));if(e.y<.75&&e.z-this.off.z>-5)e.y=.75;return e}
  step(t,dt){
-  const br=Math.sin(t*1.25);this.body.position.set(Math.sin(t*.31)*.05,1.2+br*.035,-6+this.lean*.7);this.body.scale.set(1+br*.008,1,1+br*.018);this.body.rotation.x=.2+this.lean*.14;
-  this.head.position.copy(this.hp).add(V(Math.sin(t*.37)*.05,br*.04-this.lean*.75,this.lean*1.05));const m=new THREE.Matrix4().lookAt(this.look,this.head.position,V(Math.sin(t*.23)*.16+.1,1,0)),q=new THREE.Quaternion().setFromRotationMatrix(m);this.head.quaternion.slerp(q,1-Math.pow(.02,dt));
-  for(const e of this.eyes)e.rotation.set(Math.sin(t*2.7)*.04,Math.sin(t*1.9)*.05,0);
-  for(const a of this.arms){a.sh.set(a.s*2.05,3.25+br*.03-this.lean*.2,-5.7+this.lean*.8);const d=V().copy(a.wr).sub(a.sh),L=Math.min(d.length(),5.75),n=d.clone().normalize(),A=3.1,B=2.75,c=cl((A*A+L*L-B*B)/(2*A*L),-1,1),po=a.pole.clone().addScaledVector(n,-a.pole.dot(n)).normalize(),el=a.sh.clone().addScaledVector(n,A*c).addScaledVector(po,A*Math.sqrt(1-c*c));
-   const seg=(o,p,q)=>{o.position.copy(p);o.quaternion.setFromUnitVectors(V(0,1,0),q.clone().sub(p).normalize())};seg(a.cuff,a.wr,el);seg(a.fore,a.wr,el);seg(a.up,el,a.sh);a.elb.position.copy(el);a.roll.position.copy(el).addScaledVector(a.sh.clone().sub(el).normalize(),.12);a.roll.quaternion.copy(a.up.quaternion);a.roll.rotateX(Math.PI/2)}
+  const br=Math.sin(t*1.25),o=this.off,f=this.fall,sk=this.shake,j=()=>(Math.random()-.5)*sk;this.sw=(this.sw||0)+(this.swing-(this.sw||0))*Math.min(1,dt*9);
+  this.body.position.set(Math.sin(t*.31)*.06+o.x+j()*.1,1.2+br*.035+o.y-f*.5,-6.35+this.lean*.75+o.z+f*.6);this.body.scale.set(1+br*.008,1,1+br*.018);this.body.rotation.set(.2+this.lean*.14+f*.95,-.16*this.sw,Math.sin(t*.31)*.015);
+  if(!this.free){this.head.position.copy(this.hp).add(o).add(V(Math.sin(t*.37)*.06+j()*.16-.12*this.sw,br*.04-this.lean*.75-f*2.65+j()*.1,this.lean*1.05+f*2.0));const m=new THREE.Matrix4().lookAt(this.look,this.head.position,V(Math.sin(t*.23)*.16+.1,1,0)),q=new THREE.Quaternion().setFromRotationMatrix(m);(this.hq||=q.clone()).slerp(q,1-Math.pow(this.dead?.9:.02,dt));this.head.quaternion.copy(this.hq).multiply(new THREE.Quaternion().setFromEuler(this.headTurn))}
+  for(const e of this.eyes)e.rotation.set(this.dead?-.7:Math.sin(t*2.7)*.04,Math.sin(t*1.9)*.05,0);
+  // neck runs from the collar to the skull
+  const base=V(0,2.62,.12).applyQuaternion(this.body.quaternion).add(this.body.position),top=this.free?base.clone().add(V(0,.62,.12).applyQuaternion(this.body.quaternion)):V(0,-.48,-.06).applyQuaternion(this.hq).add(this.head.position),dn=top.clone().sub(base),L=dn.length();dn.divideScalar(L||1);this.neck.position.copy(base).addScaledVector(dn,L/2);this.neck.scale.y=L;this.neck.quaternion.setFromUnitVectors(V(0,1,0),dn);this.stump.position.copy(top);this.stump.quaternion.copy(this.neck.quaternion);this.throat=top.clone().lerp(base,.42);
+  for(const a of this.arms){
+   if(a.soft&&a.cp){const k=1-Math.exp(-a.soft*dt);a.cp.lerp(a.p,k);a.cx.lerp(a.x,k).normalize();a.cz.lerp(a.z,k).normalize()}else{a.cp=a.p.clone();a.cx.copy(a.x);a.cz.copy(a.z)}
+   const p=a.cp;a.sh.set(a.s*2.02,2.12,.05).applyQuaternion(this.body.quaternion).add(this.body.position);const re=p.clone().sub(a.sh),rl=re.length();a.sh.addScaledVector(re.divideScalar(rl),cl((rl-3.6)*.35,0,.85));   // the shoulder reaches too
+   const Z=a.cz.clone(),X=a.cx.clone(),Y=V(),wr=V();
+   for(let n=0;n<3;n++){if(!a.fix){const e=this.bend(a,n?wr:p).sub(p).normalize();e.addScaledVector(X,-e.dot(X)*.72).normalize();Z.copy(e).lerp(a.cz,.22).normalize()}X.copy(a.cx).addScaledVector(Z,-a.cx.dot(Z)).normalize();Y.crossVectors(Z,X);wr.copy(p).addScaledVector(Z,1.10).addScaledVector(Y,.26)}
+   a.hg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));a.hg.position.copy(p);const e=this.bend(a,wr);a.el.copy(e);const out=e.clone().sub(a.sh.clone().add(wr).multiplyScalar(.5));if(out.lengthSq()<.01)out.set(a.s,-1,0);out.normalize();
+   a.f.set(a.sh,e,wr,out);a.u.set(a.sh,e,wr,out);a.del.position.copy(a.sh);a.cuff.position.copy(wr).addScaledVector(Z,-.14);a.cuff.quaternion.setFromUnitVectors(V(0,1,0),Z.clone().lerp(e.clone().sub(wr).normalize(),.5).normalize())}
  }
+ behead(){this.free=true;this.stump.visible=this.under.visible=true;for(const o of this.skirt)o.visible=false}
 }
 
 /* ---------- tools: each group's origin is the working point; grip/axis/fore describe where his fist goes ---------- */
@@ -246,3 +283,4 @@ export function tools(scene){
  T.drill=G(bit,M(warp(cyl(.33,.3,1.5,28,8),v=>{if(v.y>.6)v.multiply(V(.9,1,.9))}),cs,[0,0,-2.3],[Math.PI/2,0,0]),M(cyl(.36,.36,.12,28),leather(0x111111),[0,0,-1.62],[Math.PI/2,0,0]),M(ext([[-.2,0],[.22,0],[.16,-1.1],[-.28,-1.1]],.22,.05),leather(0x15130f),[0,-.15,-2.5],[0,Math.PI/2,0]));T.drill.userData={bit,grip:V(0,-.75,-2.5),x:V(0,-1,0),z:V(-.25,.0,-1)};
  for(const k in T){T[k].visible=false;scene.add(T[k])}return T;
 }
+export{V,M,G,cyl,ext,lathe,warp,cloth,steel,leather,wood,FING};
