@@ -30,6 +30,7 @@ Open http://localhost:8000. Three.js loads from a CDN, so you need to be online.
 |---|---|
 | `game.js` | Rounds, mini-games, difficulty, dialogue, tool animation, camera, input |
 | `endings.js` | The three kills, the death scene and their props |
+| `faces.js` | The player's severed head and his burlap mask |
 | `world.js` | Materials, hand, room, the man, tools, blood |
 | `audio.js` | Synthesised score and sound effects |
 | `hand.js` | Hand mesh data |
