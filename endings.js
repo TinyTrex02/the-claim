@@ -7,7 +7,7 @@ const UP=V(0,1,0),qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),m4=new THR
 
 /* ---------- your own hands, once they are free ---------- */
 class Mine{
- constructor(scene,s){this.s=s;const U=s>0?uni:{uW:{value:[0,0,0,0,0]},uGone:{value:[0,0,0,0,0]},uSq:{value:[0,0,0,0,0]},uCut:{value:CUT},uB:uni.uB,uPale:uni.uPale};
+ constructor(scene,s){this.s=s;const U=s>0?uni:{uW:{value:[0,0,0,0,0]},uGone:{value:[0,0,0,0,0]},uSq:{value:[0,0,0,0,0]},uCut:{value:CUT},uB:uni.uB,uPale:uni.uPale,uTone:uni.uTone,uNail:uni.uNail};
   const h=makeHand(skin(false,U));this.b=h.bones;h.mesh.position.set(-.16,.14,.30);const g=this.g=G(h.mesh);if(s<0)g.scale.x=-1;
   const sh=cloth(0xb9b3a4),ja=cloth(0x23262d);sh.side=ja.side=THREE.DoubleSide;const t=(r,m,z,y)=>{const o=M(lathe(r),m,[-.16,y,z],[Math.PI/2,0,0],[1.1,1,.86]);g.add(o)};
   t([[.36,0],[.40,.06],[.42,.5],[.45,1]],sh,1.02,.26);t([[.45,0],[.50,.05],[.54,.8],[.64,2.2],[.8,4.4]],ja,1.42,.26);this.caps=[];g.visible=false;scene.add(g);this.curl(1)}
@@ -39,7 +39,7 @@ export class Endings{
   ['sawScene','neck','knife'].forEach((k,i)=>$('k'+i).onclick=e=>{e.currentTarget.blur();this.pick(k)})}
  hideMine(){this.R.g.visible=this.L.g.visible=false}
  lid(o){const S=this.x.S;S.darkTo=o;if(o)S.dark=1}
- label(t,p=0,z=null){$('act').hidden=!t;if(!t)return;$('actl').textContent=t;$('actp').style.width=cl(p)*100+'%';$('actz').hidden=!z;if(z){$('actz').style.left=z[0]*100+'%';$('actz').style.width=(z[1]-z[0])*100+'%'}}
+ label(t,p=0,z=null){$('act').hidden=!t;if(!t)return;$('actl').textContent=this.x.pro(t);$('actp').style.width=cl(p)*100+'%';$('actz').hidden=!z;if(z){$('actz').style.left=z[0]*100+'%';$('actz').style.width=(z[1]-z[0])*100+'%'}}
  reset(){const x=this.x;this.on=false;this.scene='';this.R.clear();this.hideMine();this.saw.visible=this.kn.visible=this.crate.visible=this.you.visible=false;this.lamp.intensity=0;this.head=null;this.label('');$('choice').hidden=true;x.hand.g.visible=true;x.world.sleeve.visible=true;this.roll=0;this.held=false}
  begin(name){const x=this.x;this.on=true;this.scene=name;this.t=0;this.ph=0;this.p=0;this.pt=0;this.held=false;this.b=0;this.roll=0;this.rate=.05;x.S.mode='fin';x.S.anim=null;x.S.darkTo=0;$('hud').hidden=true}
  next(){this.ph++;this.pt=0;this.p=0}

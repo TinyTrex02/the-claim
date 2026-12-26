@@ -17,6 +17,7 @@ body{background:#050505;color:var(--bone);font:500 18px/1.4 "Barlow Condensed","
 #act{position:fixed;left:50%;bottom:max(64px,9vh);transform:translateX(-50%);width:min(380px,calc(100% - 40px));text-align:center;font-size:22px;font-weight:600;text-shadow:0 1px 5px #000;pointer-events:none}#act .track{height:13px;margin-top:8px}#act .track{position:relative}#actz{position:absolute;top:-3px;bottom:-3px;background:#efe8d466;border:solid var(--bone);border-width:0 2px}#actp{background:var(--blood)!important;width:0}
 #choice{position:fixed;left:0;right:0;bottom:0;padding:60px max(5vw,16px) max(28px,5vh);text-align:center;background:linear-gradient(#0000,#050505d9 55%)}#choice h2{margin:0 0 16px;font:clamp(34px,6vw,58px)/1 "Special Elite","Courier New",monospace}#choice div{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}#choice button{background:var(--blood);font-size:20px;padding:14px 22px;flex:0 1 230px}
 #info #note{margin:14px 0 0;font-size:22px;color:var(--bone)}#info #note.hot{color:#ff6058}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{padding:0 0 6px;font-size:16px;opacity:.8}fieldset label{position:relative;cursor:pointer}fieldset input{position:absolute;opacity:0;inset:0}fieldset span{display:block;padding:11px 18px;font-size:19px;font-weight:600;border:1px solid #efe8d455;border-radius:3px;background:#0009}fieldset input:checked+span{background:var(--bone);color:#140d0a;border-color:var(--bone)}fieldset input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:12px}.row button{min-height:52px;font-size:20px;border:1px solid #efe8d455}
 button{font:600 18px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;min-height:44px;border:0;border-radius:3px;padding:10px 18px;cursor:pointer;color:var(--bone);background:#0009}
 button:hover{filter:brightness(1.2)}button:focus-visible{outline:3px solid var(--bone);outline-offset:3px}
@@ -45,7 +46,7 @@ button:hover{filter:brightness(1.2)}button:focus-visible{outline:3px solid var(-
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<canvas id="c" aria-label="Your strapped hand on a table, a masked man standing over it"></canvas>
+<canvas id="c" aria-label="Your strapped hand on a table, a masked figure standing over it"></canvas>
 <div id="hud" hidden><div id="info"><b id="rname"></b><span>Hold out</span><div class="track"><div id="prog"></div></div><span>Finger</span><div class="track"><div id="hurt"></div></div><b id="note" hidden></b></div><div id="bar"><div id="zone"></div><div id="mark"></div></div></div>
 <canvas id="wire" hidden aria-label="A power cord. Drag the spark along it to the plug"></canvas>
 <div id="dots" hidden><button id="d0" aria-label="Thumb">1</button><button id="d2" aria-label="Middle finger">2</button><button id="d3" aria-label="Ring finger">3</button><button id="d4" aria-label="Little finger">4</button></div>
@@ -55,13 +56,15 @@ button:hover{filter:brightness(1.2)}button:focus-visible{outline:3px solid var(-
 <div id="tally" role="img" hidden></div>
 <section id="title" class="full">
 <h1>The Claim</h1>
-<p>Your hand is strapped to his table. He has five tools, one for each finger.</p>
-<p>Beat five different games to keep them. Keep three or more and you get your turn. Keep fewer and he gets his.</p>
+<p>Your hand is strapped to a table. There are five tools, one for each finger.</p>
+<p>Beat five different games to keep them. Keep three or more and you get your turn. Keep fewer and you lose your head.</p>
+<fieldset><legend>Who’s at the table</legend><label><input type="radio" name="who" value="him" checked><span>The Collector</span></label><label><input type="radio" name="who" value="her"><span>The Widow</span></label></fieldset>
+<fieldset><legend>Difficulty</legend><label><input type="radio" name="lvl" value="easy"><span>Easy</span></label><label><input type="radio" name="lvl" value="normal" checked><span>Normal</span></label><label><input type="radio" name="lvl" value="hard"><span>Hard</span></label></fieldset>
 <p>For players 18 and over. Contains graphic mutilation, blood and loud sounds. Best with headphones.</p>
 <p id="load">Setting up the room…</p>
 <button id="start" class="go" hidden>I’m 18 or older. Start</button>
 </section>
-<section id="end" class="full" hidden><h1 id="et"></h1><p id="ep"></p><div id="stats"></div><div class="row"><button id="again" class="go">Play again</button><button id="other" hidden>Kill him another way</button></div></section>
+<section id="end" class="full" hidden><h1 id="et"></h1><p id="ep"></p><div id="stats"></div><div class="row"><button id="again" class="go">Play again</button><button id="other" hidden>Kill him another way</button><button id="menu">Change opponent or difficulty</button></div></section>
 <button id="mute" aria-pressed="false">Sound on</button>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(l&&!l.hidden)l.textContent='The 3D scene could not start in this browser. Try a recent version of Chrome, Safari or Firefox.'},true)</script>
 <script type="module" src="game.js"></script>

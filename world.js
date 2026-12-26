@@ -2,7 +2,7 @@
 // Units are decimetres. The table top is y = 0, the player sits at +z, the man stands at -z.
 import * as THREE from 'three';
 import {HAND} from './hand.js';
-import {maskHead,sack,rope} from './faces.js';
+import {maskHead,herHead,veilCloth,sack,rope} from './faces.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
 export const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 
@@ -72,10 +72,10 @@ function handGeo(sub){
  return cache[sub]=g;
 }
 const five=()=>[0,0,0,0,0];
-export const uni={uW:{value:five()},uGone:{value:five()},uSq:{value:five()},uCut:{value:CUT},uB:{value:0},uPale:{value:0}};
+export const uni={uW:{value:five()},uGone:{value:five()},uSq:{value:five()},uCut:{value:CUT},uB:{value:0},uPale:{value:0},uTone:{value:new THREE.Vector3(1,1,1)},uNail:{value:new THREE.Vector4(0,0,0,0)}};
 const HV='attribute float aF,aT;attribute vec2 aL;varying float vF,vT;varying vec2 vL;uniform float uW[5],uSq[5],uCut[5],uGone[5];\n';
 const HVERT=`vF=aF;vT=aT;vL=aL;{int k=int(aF+.5);float g=exp(-pow((aT-uCut[k])/.13,2.));if(aT>-.5){transformed-=normal*uW[k]*.022*exp(-pow((aT-uCut[k])/.04,2.));transformed.y-=max(aL.y+.03,0.)*uSq[k]*.75*g;transformed.x+=aL.x*uSq[k]*.7*g*(k==0?-.4:-1.)*-1.;}}`;
-const HF='varying float vF,vT;varying vec2 vL;uniform float uW[5],uCut[5],uGone[5],uB,uPale,uKeep;float gT;\n';
+const HF='varying float vF,vT;varying vec2 vL;uniform float uW[5],uCut[5],uGone[5],uB,uPale,uKeep;uniform vec3 uTone;uniform vec4 uNail;float gT;\n';
 const PRE=k=>`int K=int(vF+.5);float rag=vT+(fbm(vP*vec3(26.))-.47)*.10;${k?`if(vT<uCut[K]-.12||rag<uCut[K])discard;`:`if(uGone[K]>.5&&rag>uCut[K])discard;`}`;
 export function skin(keep=false,U=uni){
  const u={...U,uKeep:{value:keep?1:0}};
@@ -88,10 +88,10 @@ export function skin(keep=false,U=uni){
   float kn=exp(-pow((t-.42)/.09,2.))+exp(-pow((t-.74)/.07,2.))+exp(-pow(t/.12,2.))*step(-.5,t);C=mix(C,C*vec3(1.12,.68,.6),clamp(kn,0.,1.)*.6);
   C=mix(C,C*vec3(1.18,.72,.66),smoothstep(.8,1.05,t)*.7);
   float ve=1.-abs(2.*fbm(vec3(p.x*3.4,1.,p.z*1.1)+2.)-1.);if(t<-.5)C=mix(C,vec3(.2,.17,.17),smoothstep(.93,.995,ve)*.35);
-  C=mix(C,vec3(.24,.10,.055),smoothstep(.72,.8,vn(p*17.))*.35);C=mix(C,vec3(.52,.42,.36),uPale*.5);
+  C=mix(C,vec3(.24,.10,.055),smoothstep(.72,.8,vn(p*17.))*.35);C=mix(C,vec3(.52,.42,.36),uPale*.5);C*=uTone;
   G=.5+.22*(b-.5);
   if(t>.8){float th=K==0?1.25:1.;vec2 q=vec2(vL.x/(.047*th),(t-(K==0?.90:.945))/(K==0?.12:.072));float e=pow(abs(q.x),3.5)+pow(abs(q.y),3.5);float nl=smoothstep(1.12,.92,e)*smoothstep(.012,.035,vL.y);float rimm=smoothstep(.75,1.,e)*smoothstep(1.7,1.05,e)*smoothstep(.012,.035,vL.y);
-   vec3 nc=mix(vec3(.46,.24,.18),vec3(.58,.47,.36),smoothstep(.5,.72,q.y));nc*=.85+.2*vn(vec3(vL.x*160.,t*6.,1.));C=mix(C,vec3(.10,.045,.03),rimm*.75);C=mix(C,nc,nl);G=mix(G,.2,nl);N=mix(1.,.12,nl);}
+   vec3 nc=mix(vec3(.46,.24,.18),vec3(.58,.47,.36),smoothstep(.5,.72,q.y));nc*=.85+.2*vn(vec3(vL.x*160.,t*6.,1.));C=mix(C,vec3(.10,.045,.03),rimm*.75);C=mix(C,mix(nc,uNail.rgb,uNail.a),nl);G=mix(G,.2,nl);N=mix(1.,.12,nl);}
   if(t>-.5){float w=uW[K],d=abs(t-uCut[K]),n=fbm(p*22.),n2=fbm(p*vec3(9.,9.,5.)+uCut[K]);
    C=mix(C,vec3(.16,.035,.085),smoothstep(.34,.0,d)*min(w*1.6,.75)*(.5+.5*a));
    float bl=smoothstep(-.02,.05,w*.52-d-(n2-.45)*.7)*step(.02,w);float gash=smoothstep(.055*w+.012,.0,d-(n-.5)*.09*w)*smoothstep(.05,.3,w);
@@ -204,52 +204,64 @@ const RESTV={vhead:'attribute vec3 aR;\n',vert:'vP=aR;'};
 const track=(pts)=>t=>{let i=0;while(i<pts.length-2&&t>pts[i+1][0])i++;return mix(pts[i][1],pts[i+1][1],ss(pts[i][0],pts[i+1][0],t))};
 
 /* ---------- the man ---------- */
+// a torso lofted from half-width and half-depth at each height, so shoulders slope into the neck
+const loft=(pts,a0=0,a1=TAU,push=0,warpf=null,y0=pts[0][0],y1=pts[pts.length-1][0])=>{const W=track(pts.map(p=>[p[0],p[1]])),D=track(pts.map(p=>[p[0],p[2]])),n=88,m=90,g=new THREE.PlaneGeometry(1,1,n,m),v=V();const q=g.attributes.position;for(let i=0;i<q.count;i++){const u=q.getX(i)+.5,y=mix(y0,y1,q.getY(i)+.5),a=mix(a0,a1,u),s=Math.sin(a),c=Math.cos(a);v.set(Math.sign(s)*Math.abs(s)**.9*(W(y)+push),y,Math.sign(c)*Math.abs(c)**.9*(D(y)+push));warpf?.(v,a);q.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();
+ if(a1-a0>6.2){const N=g.attributes.normal,w=n+1,p=V(),z=V();for(let j=0;j<=m;j++){p.fromBufferAttribute(N,j*w).add(z.fromBufferAttribute(N,j*w+n)).normalize();N.setXYZ(j*w,p.x,p.y,p.z);N.setXYZ(j*w+n,p.x,p.y,p.z)}}return g};
 export class Man{
- constructor(scene){
+ constructor(world,who='him'){
+  const her=who==='her',scene=this.root=new THREE.Group();world.add(scene);this.who=who;this.her=her;this.k=her?.80:1;                // k: head and neck width against his
   this.drench={value:0};this.slit={value:0};this.off=V(0,0,0);this.headTurn=new THREE.Euler();this.fall=0;this.shake=0;this.swing=0;
-  const mk=maskHead(),neck=sack(0),rp=rope(.74);this.head=mk.g;this.eyes=mk.eyes;this.blink=mk.blink;this.nextBlink=2;
-  this.head.add(M(new THREE.TorusGeometry(.74,.065,14,120),rp,[0,-1.16,0],[Math.PI/2+.08,0,0]),M(new THREE.TorusGeometry(.73,.06,14,120),rp,[0,-1.05,0],[Math.PI/2-.06,0,0]),M(warp(cyl(.76,1.15,.6,64,6,true),v=>{const a=Math.atan2(v.x,v.z),k=.3-v.y;v.multiply(V(1+k*.16*Math.sin(a*9),1,1+k*.16*Math.sin(a*9)));v.y+=k*.12*Math.sin(a*6+1)}),neck,[0,-1.45,0]));
-  const shirt=cloth(0x2a2622);const torso=M(warp(new THREE.SphereGeometry(1,72,60),v=>{const y=v.y,a=Math.atan2(v.x,v.z);const w=mix(2.05,1.75,ss(.2,-1,y))+.45*Math.exp(-(((y-.42)/.28)**2));v.x*=w*(1+.012*Math.sin(y*22+a*3));v.z*=1.28*(1+.02*Math.sin(y*17+a*5));v.y*=3}),shirt);
+  const mk=her?herHead():maskHead(),neck=sack(0),rp=rope(.74);this.head=mk.g;this.fringe=mk.fringe;this.eyes=mk.eyes;this.blink=mk.blink;this.nextBlink=2;
+  if(!her)this.head.add(M(new THREE.TorusGeometry(.74,.065,14,120),rp,[0,-1.16,0],[Math.PI/2+.08,0,0]),M(new THREE.TorusGeometry(.73,.06,14,120),rp,[0,-1.05,0],[Math.PI/2-.06,0,0]),M(warp(cyl(.76,1.15,.6,64,6,true),v=>{const a=Math.atan2(v.x,v.z),k=.3-v.y;v.multiply(V(1+k*.16*Math.sin(a*9),1,1+k*.16*Math.sin(a*9)));v.y+=k*.12*Math.sin(a*6+1)}),neck,[0,-1.45,0]));
+  const dirt=(c,o={})=>proc({color:c,roughness:.95,sheen:.3,sheenRoughness:.8,side:THREE.DoubleSide},{...o,height:'float f=vn(vec3(p.x*2.6+.8*p.y,p.y*1.1,p.z*2.6));return .010*vn(p*vec3(70.,24.,70.))+.010*vn(p*vec3(24.,70.,24.))+.16*f*f+.05*vn(p*vec3(9.,3.,9.));',surf:'float n=fbm(vP*2.2);C*=.55+.8*n;C=mix(C,vec3(.05,.026,.015),smoothstep(.50,.66,fbm(vP*1.7+4.))*.6);C=mix(C,vec3(.06,.006,.005),smoothstep(.60,.65,fbm(vP*2.9+9.))*.85);'});
+  const gown=(o={})=>proc({color:0x0b090c,roughness:.62,sheen:1,sheenRoughness:.35,sheenColor:new THREE.Color(.10,.085,.12),side:THREE.DoubleSide},{...o,height:'float f=vn(vec3(p.x*5.,p.y*.7,p.z*5.));return .11*f*f+.004*vn(p*90.);',surf:'C*=.6+.8*fbm(vP*3.);'});
+  const HIM=[[-3,1.55,1.2],[-1.2,1.72,1.34],[.4,1.86,1.36],[1.4,2.02,1.24],[1.95,2.02,1.06],[2.3,1.62,.90],[2.55,1.02,.76],[2.75,.74,.68],[2.95,.68,.64]],HER=[[-3,1.5,1.15],[-1.6,1.34,1.02],[-.5,.98,.74],[.4,1.10,.86],[1.1,1.24,.92],[1.75,1.33,.76],[2.1,1.10,.64],[2.4,.62,.52],[2.62,.47,.46],[3.05,.45,.44]],SH=her?HER:HIM;
+  const shirt=her?gown():dirt(0x3a332b),torso=M(loft(SH,0,TAU,0,her?null:(v,a)=>{const k=1+.012*Math.sin(v.y*8+a*3)+.008*Math.sin(v.y*17-a*5);v.x*=k;v.z*=k}),shirt);this.drenched=shirt;
   const ap=proc({color:0x2c1a10,roughness:.45,clearcoat:.35,clearcoatRoughness:.35,side:THREE.DoubleSide},{height:'return -.006*exp(-cell(p*32.)*6.)+.08*fbm(p*2.2);',surf:'float n=fbm(vP*3.);C*=.5+1.*n;float s=smoothstep(.53-.3*uD,.6-.3*uD,fbm(vP*vec3(2.2,.9,2.2)+2.)+uD*.12*smoothstep(-.5,2.6,vP.y));C=mix(C,vec3(.075,.004,.004),s*.9);G=mix(G+.2*(n-.5),.2,s);',head:'uniform float uD;',uniforms:{uD:this.drench}});
-  const apron=M(warp(new THREE.SphereGeometry(1.03,60,60,Math.PI*.5-1.0,2.0,.75,2.0),v=>{const y=v.y,w=mix(2.05,1.75,ss(.2,-1,y))+.45*Math.exp(-(((y-.42)/.28)**2));v.x*=w*.98;v.z*=1.36;v.y*=3}),ap);
-  this.body=G(torso,apron);this.body.position.set(0,1.2,-6);this.body.rotation.x=.2;
+  if(her){const lace=proc({color:0x0a080a,roughness:.5,side:THREE.DoubleSide},{height:'return .012*vn(p*40.);',surf:'vec2 q=vec2(atan(vP.x,vP.z)*9.,vP.y*13.);vec2 f=fract(q+vec2(.5*mod(floor(q.y),2.),0.))-.5;float r=length(f);if(r<.30&&r>.13&&abs(f.x*f.y)>.004)discard;'});this.body=G(torso,M(loft([[2.45,.62,.55],[2.66,.50,.49],[2.80,.49,.48]],0,TAU,.012),lace),M(ext([[0,.11],[.08,.05],[.08,-.05],[0,-.11],[-.08,-.05],[-.08,.05]],.05,.02),proc({color:0x5a1206,roughness:.08,clearcoat:1,metalness:.2}),[0,2.62,.53]))}
+  else{const st=s=>M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s*.78,1.55,1.23),V(s*.80,2.05,1.0),V(s*.72,2.50,.62),V(s*.60,2.76,.1),V(s*.45,2.75,-.6)]),40,.10,8),ap,[0,0,0],[0,0,0]);
+   this.body=G(torso,M(loft(HIM,-1.05,1.05,.05,(v,a)=>{v.x*=1-.42*ss(.6,1.7,v.y);v.z+=.05*Math.sin(a*6+v.y)*ss(0,-2,v.y)},-3,1.66),ap),st(-1),st(1),M(new THREE.TorusGeometry(.72,.085,12,60),shirt,[0,2.80,0],[Math.PI/2,0,0],[1,.94,1]))}
+  this.body.position.set(0,1.2,-6);this.body.rotation.x=.2;
   scene.add(this.body,this.head);
-  const glove=proc({color:0x17120f,roughness:.42,clearcoat:.5,clearcoatRoughness:.3},{height:'return -.0035*exp(-cell(p*52.)*6.)+.03*fbm(p*8.);',surf:'float n=fbm(vP*6.);C*=.5+1.1*n;float s=smoothstep(.5,.58,fbm(vP*4.+5.));C=mix(C,vec3(.10,.004,.005),s*.85);G=mix(G+.2*(n-.5),.16,s);'});
-  const arm=proc({color:0xffffff,roughness:.6},{...RESTV,height:'return -.002*exp(-cell(p*60.)*6.)+.03*fbm(p*4.);',surf:'float a=fbm(vP*3.);C=mix(vec3(.22,.12,.08),vec3(.38,.23,.165),a);C=mix(C,vec3(.05,.03,.02),smoothstep(.55,.6,vn(vP*vec3(40.,6.,40.)))*.35);C=mix(C,vec3(.10,.005,.005),smoothstep(.57,.63,fbm(vP*3.3+2.))*.9);'});
+  const tone={value:her?new THREE.Vector3(1.02,.74,.50):new THREE.Vector3(.80,.70,.64)},hand={uW:{value:five()},uGone:{value:five()},uSq:{value:five()},uCut:uni.uCut,uB:{value:her?.05:.42},uPale:{value:her?.25:0},uTone:tone,uNail:{value:her?new THREE.Vector4(.012,.008,.010,1):new THREE.Vector4(.12,.075,.04,.75)}},glove=skin(false,hand);this.handU=hand;
+  const arm=her?gown(RESTV):proc({color:0xffffff,roughness:.6},{...RESTV,height:'return -.002*exp(-cell(p*60.)*6.)+.03*fbm(p*4.);',surf:'float a=fbm(vP*3.);C=mix(vec3(.22,.12,.08),vec3(.38,.23,.165),a);C=mix(C,vec3(.05,.03,.02),smoothstep(.55,.6,vn(vP*vec3(40.,6.,40.)))*.35);C=mix(C,vec3(.10,.005,.005),smoothstep(.57,.63,fbm(vP*3.3+2.))*.9);'});
+  const palm=proc({color:0xffffff,roughness:.5,clearcoat:.2},{height:'return -.0011*exp(-cell(p*18.)*6.)+.02*fbm(p*3.);',surf:`C=mix(vec3(.25,.115,.068),vec3(.41,.225,.145),smoothstep(.25,.7,fbm(vP*1.2)))*vec3(${her?'1.02,.74,.50':'.80,.70,.64'});`});
   // forearm: thick muscle below the elbow, thin at the wrist. sleeve: rolled above the elbow
-  const fr=track([[.38,.44],[.52,.47],[.62,.50],[.72,.44],[.86,.32],[.96,.27],[1,.28]]),sr=track([[0,.78],[.1,.82],[.25,.75],[.40,.66],[.50,.63],[.53,.68],[.56,.69],[.575,.56],[.58,.42]]);
-  const sleeve=cloth(0x2a2622,RESTV);sleeve.side=THREE.DoubleSide;
-  this.arms=[-1,1].map(s=>{const h=makeHand(glove,1),hg=new THREE.Group(),inn=new THREE.Group();inn.add(h.mesh);h.mesh.position.set(-.16,.14,.30);if(s>0)hg.scale.x=-1;hg.add(inn);hg.scale.multiplyScalar(1.22);
-   const cuff=M(lathe([[.31,-.12],[.33,.05],[.38,.3],[.42,.5],[.40,.52],[.34,.3]]),glove),del=M(new THREE.SphereGeometry(.80,30,22),shirt),f=new Limb(arm,.40,1,(t,a)=>fr(t)*(1+.035*Math.sin(a*2+t*7))),u=new Limb(sleeve,0,.58,(t,a,b)=>sr(t)*(1+.022*Math.sin(t*70+a*2)*ss(.1,.3,t)*(.6+b)+.02*Math.sin(a*3+t*20)));
-   scene.add(hg,cuff,del,f.m,u.m);return{s,h,hg,cuff,del,f,u,sh:V(),el:V(s*3,2,-5),p:V(s*2,.4,-2.8),x:V(-1,0,0),z:V(0,.4,-1),fix:false,soft:0,cp:null,cx:V(),cz:V(),curl:five()}});
+  const thin=her?.60:1,hs=this.hs=her?.98:1.22,fr=track([[.38,.44],[.52,.47],[.62,.50],[.72,.44],[.86,.32],[.96,.27],[1,.28]]),sr=track([[0,.78],[.1,.82],[.25,.75],[.40,.66],[.50,.63],[.53,.68],[.56,.69],[.575,.56],[.58,.42]]);
+  const sleeve=her?arm:dirt(0x3a332b,RESTV),band=her?arm:proc({color:0x6d5f49,roughness:.95,side:THREE.DoubleSide},{height:'return .02*smoothstep(.35,.5,abs(fract(p.y*7.+.5*atan(p.x,p.z))-.5))+.006*vn(p*vec3(60.,60.,60.));',surf:'C*=.4+.9*fbm(vP*8.);C=mix(C,vec3(.10,.007,.005),smoothstep(.5,.6,fbm(vP*5.+1.))*.9);'});
+  this.arms=[-1,1].map(s=>{const h=makeHand(glove,1),hg=new THREE.Group(),inn=new THREE.Group();inn.add(h.mesh);h.mesh.position.set(-.16,.14,.30);if(s>0)hg.scale.x=-1;hg.add(inn);hg.scale.multiplyScalar(hs);
+   const cuff=M(lathe(her?[[.27,-.20],[.225,-.02],[.205,.2],[.20,.5],[.17,.3]]:[[.29,-.13],[.315,-.05],[.315,.12],[.31,.30],[.30,.34],[.25,.2]]),band),del=M(new THREE.SphereGeometry(her?.44:.68,30,22),shirt),f=new Limb(arm,.40,1,(t,a)=>thin*fr(t)*(1+.035*Math.sin(a*2+t*7))),u=new Limb(sleeve,0,.58,(t,a,b)=>thin*(her?mix(sr(t),.66,ss(.45,.58,t)):sr(t)*mix(.86,1,ss(0,.25,t)))*(1+.022*Math.sin(t*70+a*2)*ss(.1,.3,t)*(.6+b)+.02*Math.sin(a*3+t*20)));
+   const ball=M(new THREE.SphereGeometry(1,26,20),palm,[0,0,0],[0,0,0],her?[.185,.165,.24]:[.300,.265,.36]);scene.add(hg,cuff,ball,del,f.m,u.m);return{s,h,hg,cuff,ball,del,f,u,sh:V(),el:V(s*3,2,-5),p:V(s*2,.4,-2.8),x:V(-1,0,0),z:V(0,.4,-1),fix:false,soft:0,cp:null,cx:V(),cz:V(),curl:five()}});
   // neck, hidden by the sack until the endings need it
   const nk=proc({color:0xffffff,roughness:.55},{head:'uniform float uN;',uniforms:{uN:this.slit},height:'return -.002*exp(-cell(p*50.)*6.)+.03*fbm(p*5.);',surf:'float a=atan(vP.x,vP.z),n=fbm(vP*9.);C=mix(vec3(.23,.13,.085),vec3(.36,.22,.155),fbm(vP*3.));float y=vP.y-.08-.05*a*a+.05*(n-.5);float on=(1.-smoothstep(mix(-1.7,1.15,uN),mix(-1.5,1.35,uN),a))*step(.01,uN)*step(-1.35,a);float gp=on*(1.-smoothstep(.07*cos(a*1.05),.15*cos(a*1.05)+.015,abs(y)));float run=on*step(y,.04)*smoothstep(.30,.55,vn(vec3(a*7.,3.,1.))+.35*uN+y*.35);C=mix(C,vec3(.10,.003,.004),run*.95);G=mix(G,.12,run);C=mix(C,mix(vec3(.03,0.,0.),vec3(.35,.03,.025),smoothstep(.4,.7,fbm(vP*24.))),gp);G=mix(G,.08,gp);N=1.-.5*run;'});
   this.neck=M(cyl(.56,.64,1,40,12),nk);this.stump=new THREE.Group();const st=M(new THREE.SphereGeometry(.57,36,20),meat(),[0,0,0],[0,0,0],[1,.32,1]);this.stump.add(st);for(let i=0;i<26;i++){const a=Math.random()*TAU,q=.2+Math.random()*.32;this.stump.add(M(new THREE.SphereGeometry(.05+Math.random()*.07,10,8),st.material,[Math.cos(a)*q,.10+Math.random()*.08,Math.sin(a)*q],[0,0,a],[1.6,.7,.8]))}
   this.stump.add(M(cyl(.13,.15,.42,12,4),bone(),[0,.16,-.12]),M(cyl(.09,.09,.3,18,1,true),proc({color:0x8a3a34,roughness:.2,side:THREE.DoubleSide}),[0,.18,.2]));this.under=this.stump.clone();this.under.rotation.x=Math.PI;this.under.position.y=-1.02;this.under.visible=false;this.head.add(this.under);this.stump.visible=false;scene.add(this.neck,this.stump);this.skirt=this.head.children.filter(o=>o.position.y<-.9&&o!==this.under);
-  this.look=V(0,3,3);this.lean=0;this.hp=V(0,5.1,-5.25)}
+  this.neck.scale.x=this.neck.scale.z=her?.74:1;this.stump.scale.setScalar(her?.78:1);this.under.scale.setScalar(her?.8:1);if(her){nk.color.setRGB(1,.72,.45);this.skirt=[];this.under.position.set(0,-1.06,-.17);this.veil=veilCloth();this.veil.visible=true;this.head.add(this.veil);this.head.scale.setScalar(.92)}
+  this.look=V(0,3,3);this.lean=0;this.hp=V(0,her?5.2:5.1,-5.25)}
+ cover(on){if(this.veil){this.veil.visible=on;this.fringe.visible=!on;this.veil.position.set(0,0,0);this.veil.rotation.set(0,0,0);this.veil.scale.setScalar(1)}}
  reset(){this.off.set(0,0,0);this.fall=this.shake=this.swing=this.lean=0;this.headTurn.set(0,0,0);this.free=false;this.dead=false;this.nextBlink=0;this.drench.value=this.slit.value=0;this.stump.visible=this.under.visible=false;this.neck.visible=true;for(const o of this.skirt)o.visible=true;this.head.visible=true}
- grip(k,c){this.curl(k,[c,c,c,c,c])}
- curl(k,c){const b=this.arms[k].h.bones,q=this.arms[k].curl;for(let i=0;i<5;i++)q[i]+=(c[i]-q[i])*.35;for(let i=1;i<5;i++){const f=FING[i],v=q[i];b[f[0]].rotation.x=-1.25*v;b[f[1]].rotation.x=-1.45*v;b[f[2]].rotation.x=-.85*v}const v=q[0];b[1].rotation.set(-.35*v,-.5*v,-.1);b[2].rotation.set(-.3*v,-.6*v,0);b[3].rotation.set(-.2*v,-.7*v,0)}
+ grip(k,c){this.curl(k,[c*.96,c*.93,c*1.0,c*1.03,c*1.07])}
+ curl(k,c){const b=this.arms[k].h.bones,q=this.arms[k].curl;for(let i=0;i<5;i++)q[i]+=(c[i]-q[i])*.35;for(let i=1;i<5;i++){const f=FING[i],v=q[i]+.018*Math.sin((this.time||0)*(2.1+i*.37)+i*1.9+k);b[f[0]].rotation.set(-1.25*v,(1-cl(v))*[0,.13,.03,-.07,-.18][i],0);b[f[1]].rotation.x=-1.45*v-.05*i*(1-cl(v));b[f[2]].rotation.x=-.85*v*(.75+.25*cl(v))}const v=q[0];b[1].rotation.set(-.35*v,-.5*v,-.1);b[2].rotation.set(-.3*v,-.6*v,0);b[3].rotation.set(-.2*v,-.7*v,0)}
  // Put a fist at p round a handle along x. z is only a hint for the forearm: the wrist lines itself up with the elbow.
  // soft > 0 makes an empty hand drift there with weight instead of snapping.
  place(k,p,x,z,soft=0,fix=false){const a=this.arms[k];a.p.copy(p);a.x.copy(x).normalize();a.z.copy(z).normalize();a.soft=soft;a.fix=fix}
- touch(k,tip,soft=9){const Z=V(this.arms[k].s*.30,.62,-.72).normalize(),X=V(-1,0,0);X.addScaledVector(Z,-X.dot(Z)).normalize();const Y=V().crossVectors(Z,X);this.place(k,tip.clone().addScaledVector(Z,1.24).addScaledVector(Y,-.27).addScaledVector(X,this.arms[k].s*.30),X,Z,soft,true)}
+ touch(k,tip,soft=9){const h=this.hs/1.22,Z=V(this.arms[k].s*.30,.62,-.72).normalize(),X=V(-1,0,0);X.addScaledVector(Z,-X.dot(Z)).normalize();const Y=V().crossVectors(Z,X);this.place(k,tip.clone().addScaledVector(Z,1.24*h).addScaledVector(Y,-.27*h).addScaledVector(X,this.arms[k].s*.30*h),X,Z,soft,true)}
  bend(a,W){const A=3.05,B=2.62,d=W.clone().sub(a.sh),L=Math.min(d.length(),A+B-.03),n=d.normalize(),c=cl((A*A+L*L-B*B)/(2*A*L),-1,1),po=V(a.s*.75,-.62,-.42);po.addScaledVector(n,-po.dot(n)).normalize();const e=a.sh.clone().addScaledVector(n,A*c).addScaledVector(po,A*Math.sqrt(1-c*c));if(e.y<.75&&e.z-this.off.z>-5)e.y=.75;return e}
  step(t,dt){
-  const br=Math.sin(t*1.25),o=this.off,f=this.fall,sk=this.shake,j=()=>(Math.random()-.5)*sk;this.sw=(this.sw||0)+(this.swing-(this.sw||0))*Math.min(1,dt*9);
+  this.time=t;const br=Math.sin(t*1.25),o=this.off,f=this.fall,sk=this.shake,j=()=>(Math.random()-.5)*sk;this.sw=(this.sw||0)+(this.swing-(this.sw||0))*Math.min(1,dt*9);
   this.body.position.set(Math.sin(t*.31)*.06+o.x+j()*.1,1.2+br*.035+o.y-f*.5,-6.35+this.lean*.75+o.z+f*.6);this.body.scale.set(1+br*.008,1,1+br*.018);this.body.rotation.set(.2+this.lean*.14+f*.95,-.16*this.sw,Math.sin(t*.31)*.015);
   if(!this.free){this.head.position.copy(this.hp).add(o).add(V(Math.sin(t*.37)*.06+j()*.16-.12*this.sw,br*.04-this.lean*.75-f*2.65+j()*.1,this.lean*1.05+f*2.0));const m=new THREE.Matrix4().lookAt(this.look,this.head.position,V(Math.sin(t*.23)*.16+.1,1,0)),q=new THREE.Quaternion().setFromRotationMatrix(m);(this.hq||=q.clone()).slerp(q,1-Math.pow(this.dead?.9:.02,dt));this.head.quaternion.copy(this.hq).multiply(new THREE.Quaternion().setFromEuler(this.headTurn))}
   for(const e of this.eyes)e.rotation.set(this.dead?-.28:Math.sin(t*2.7)*.04,Math.sin(t*1.9)*.05,0);
   if(this.dead)this.blink.value+=(.42-this.blink.value)*Math.min(1,dt*3);else{if(t>this.nextBlink){this.nextBlink=t+2.5+Math.random()*4.5;this.bt=0}this.bt=(this.bt??9)+dt;this.blink.value=.86-.86*Math.max(0,1-Math.abs(this.bt-.08)/.08)}
   // neck runs from the collar to the skull
-  const base=V(0,2.62,.12).applyQuaternion(this.body.quaternion).add(this.body.position),top=this.free?base.clone().add(V(0,.62,.12).applyQuaternion(this.body.quaternion)):V(0,-.48,-.06).applyQuaternion(this.hq).add(this.head.position),dn=top.clone().sub(base),L=dn.length();dn.divideScalar(L||1);this.neck.position.copy(base).addScaledVector(dn,L/2);this.neck.scale.y=L;this.neck.quaternion.setFromUnitVectors(V(0,1,0),dn);this.stump.position.copy(top);this.stump.quaternion.copy(this.neck.quaternion);this.throat=top.clone().lerp(base,.42);
+  const base=V(0,this.her?2.75:2.62,this.her?.03:.12).applyQuaternion(this.body.quaternion).add(this.body.position),top=this.free?base.clone().add(V(0,.62,.12).applyQuaternion(this.body.quaternion)):V(0,this.her?-.70:-.48,this.her?-.34:-.06).applyQuaternion(this.hq).add(this.head.position),dn=top.clone().sub(base),L=dn.length();dn.divideScalar(L||1);this.neck.position.copy(base).addScaledVector(dn,L/2);this.neck.scale.y=L;this.neck.quaternion.setFromUnitVectors(V(0,1,0),dn);this.stump.position.copy(top);this.stump.quaternion.copy(this.neck.quaternion);this.throat=top.clone().lerp(base,.42);
   for(const a of this.arms){
    if(a.soft&&a.cp){const k=1-Math.exp(-a.soft*dt);a.cp.lerp(a.p,k);a.cx.lerp(a.x,k).normalize();a.cz.lerp(a.z,k).normalize()}else{a.cp=a.p.clone();a.cx.copy(a.x);a.cz.copy(a.z)}
-   const p=a.cp;a.sh.set(a.s*2.02,2.12,.05).applyQuaternion(this.body.quaternion).add(this.body.position);const re=p.clone().sub(a.sh),rl=re.length();a.sh.addScaledVector(re.divideScalar(rl),cl((rl-3.6)*.35,0,.85));   // the shoulder reaches too
+   const p=a.cp;a.sh.set(a.s*(this.her?1.30:1.98),this.her?1.93:1.98,.02).applyQuaternion(this.body.quaternion).add(this.body.position);const re=p.clone().sub(a.sh),rl=re.length();a.sh.addScaledVector(re.divideScalar(rl),cl((rl-3.6)*.35,0,.85));   // the shoulder reaches too
    const Z=a.cz.clone(),X=a.cx.clone(),Y=V(),wr=V();
-   for(let n=0;n<3;n++){if(!a.fix){const e=this.bend(a,n?wr:p).sub(p).normalize();e.addScaledVector(X,-e.dot(X)*.72).normalize();Z.copy(e).lerp(a.cz,.22).normalize()}X.copy(a.cx).addScaledVector(Z,-a.cx.dot(Z)).normalize();Y.crossVectors(Z,X);wr.copy(p).addScaledVector(Z,1.10).addScaledVector(Y,.26)}
+   for(let n=0;n<3;n++){if(!a.fix){const e=this.bend(a,n?wr:p).sub(p).normalize();e.addScaledVector(X,-e.dot(X)*.72).normalize();Z.copy(e).lerp(a.cz,.22).normalize()}X.copy(a.cx).addScaledVector(Z,-a.cx.dot(Z)).normalize();Y.crossVectors(Z,X);wr.copy(p).addScaledVector(Z,1.10*this.hs/1.22).addScaledVector(Y,.46*this.hs/1.22)}
    a.hg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));a.hg.position.copy(p);const e=this.bend(a,wr);a.el.copy(e);const out=e.clone().sub(a.sh.clone().add(wr).multiplyScalar(.5));if(out.lengthSq()<.01)out.set(a.s,-1,0);out.normalize();
-   a.f.set(a.sh,e,wr,out);a.u.set(a.sh,e,wr,out);a.del.position.copy(a.sh);a.cuff.position.copy(wr).addScaledVector(Z,-.14);a.cuff.quaternion.setFromUnitVectors(V(0,1,0),Z.clone().lerp(e.clone().sub(wr).normalize(),.5).normalize())}
+   a.f.set(a.sh,e,wr,out);a.u.set(a.sh,e,wr,out);a.del.position.copy(a.sh);a.ball.position.copy(wr).addScaledVector(Z,-.10*this.hs);a.ball.quaternion.copy(a.hg.quaternion);a.cuff.position.copy(wr).addScaledVector(Z,this.her?-.14:.02);a.cuff.quaternion.setFromUnitVectors(V(0,1,0),Z.clone().lerp(e.clone().sub(wr).normalize(),.5).normalize())}
  }
  behead(){this.free=true;this.stump.visible=this.under.visible=true;for(const o of this.skirt)o.visible=false}
 }
